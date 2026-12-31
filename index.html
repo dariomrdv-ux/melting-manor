@@ -1463,7 +1463,7 @@ function tirer(dt) {
     if (meche.toile) brulerToile(meche.toile);      // collée : tirer brûle la toile et la libère
     if (!gratuit() && !faible) meche.cire -= COUT;
     const ecart = Math.random() * 16 - 8;   // légère dispersion
-    perso().eventail.forEach((angle, i, tous) => {
+    if (!bouleWick(v, faible)) perso().eventail.forEach((angle, i, tous) => {
       const c = Math.cos(angle), s = Math.sin(angle), vx = v[0] * 170 + v[1] * ecart, vy = v[1] * 170 + v[0] * ecart;
       tirs.push({ faible, perce: aFlamme('indigo') && !((meche.compte = (meche.compte || 0) + 1) % 3), ...allumette6(i), niv: meche.niv, x: meche.x + v[0] * 8, y: meche.y + v[1] * 3, z: 13, vz: 8, vx: vx * c - vy * s + meche.vx * .35, vy: vx * s + vy * c + meche.vy * .35,
         ...(tous.length > 1 && { teinte: i, gain: GAIN / tous.length, x0: meche.x, y0: meche.y, x1: meche.x, y1: meche.y }) });
@@ -1493,7 +1493,7 @@ function tirer(dt) {
       const avant = meche.rallume; meche.rallume = Math.min(1, avant + 1 / TOUCHES_RALLUME);
       if (avant < 1 && meche.rallume >= 1) son.pret(meche);
     }
-    if (touche || cloche || vole || patte || oeuf) { if (perso().embrase) eclabousserWick(b); if (perso().magique) compterVoeu(); if (aFlamme('verte') || possede()) enflammer(cibleProche(b, 34)); if (b.perce && !mur && b.z > 0) { b.passe = .18; son.flaque(b.x, b.y, true); continue; } }
+    if (touche || cloche || vole || patte || oeuf) { if (aFlamme('verte') || possede()) enflammer(cibleProche(b, 34)); if (b.perce && !mur && b.z > 0) { b.passe = .18; son.flaque(b.x, b.y, true); continue; } }
     tirs.splice(i, 1);
     const { x, y } = tenir({ x: Math.max(MUR + 8, Math.min(L - MUR - 9, b.x)), y: Math.max(MUR + 8, Math.min(S - MUR - 6, b.y)) }, 9, 8, 6);
     if (!b.faible) flaques.push({ x, y, age: 0, gain: b.gain || GAIN, teinte: b.teinte, feu: perso().embrase ? T_FEU : 0 });
@@ -2572,29 +2572,21 @@ function animerNuit2(dt) {
 
 /* ---- Les pouvoirs en plus : Wick rappelle son feu, Ember fait un vœu, la cage de Glim riposte, Two s'embrasse ---- */
 const versPoint = (j, p, V) => { const dx = p.x - j.x, dy = p.y - j.y, n = Math.hypot(dx, dy) || 1; j.vx = dx / n * V; j.vy = dy / n * V; return n; };
-function eclabousserWick(b) {                                    // sa goutte éclate derrière le monstre en trois petites flammes
-  const n = Math.hypot(b.vx, b.vy) || 1, v = [b.vx / n, b.vy / n], vus = [psyche, ...ciblesNoires().filter(o => distance(o, b) < 24)];
-  for (const a of [-.6, 0, .6]) lancerN('feuVol', tourneV(v, a), { x: b.x, y: b.y, z: Math.max(6, b.z), v: 165, vie: .34, r: 11, force: .4, faible: b.faible, vus: new Set(vus), tons: 'ojw' });
+/* Wick : cinq monstres battus, et sa goutte suivante est énorme. Sa mèche s'allonge à chaque monstre, pour qu'on voie venir */
+const NB_BOULE = 5, FORCE_BOULE = 5, HAUT_MECHE = [0, 2, 3, 5, 6, 8], ENORMES = [0, 1, 2].map(k => contour(Array.from({ length: 31 }, (_, y) => Array.from({ length: 25 }, (_, x) => {
+  const X = x - 12, Y = y - 19, d = Math.hypot(X, Y), langue = 6 + 3.4 * Math.sin(x * 1.05 + k * 2.1) + (Math.abs(X) < 4 ? 1.5 : 0);      // une boule de cire, et des flammes qui lui lèchent le dos
+  if (d <= 11.3) return Y < -4 && X < 1 && Math.hypot(X + 4, Y + 6) < 2.6 ? 'w' : X + Y < -5 ? 'a' : X + Y > 7 ? 'c' : 'b';
+  if (Math.abs(X) <= 11 && Y < 0) { const e = -Y - Math.sqrt(Math.max(0, 128 - X * X)); if (e >= 0 && e < langue) return e < 1.2 ? '#' : e < 3.4 ? 'j' : 'o'; }
+  return '.';
+}).join(''))));
+IMAGES_N.enorme = { f: ENORMES, halo: 'o', lent: 12 };
+function compterWick() { if (!perso().embrase || objT().morts >= NB_BOULE) return; if ((objT().morts = (objT().morts || 0) + 1) === NB_BOULE) { son.pret(meche); son.allumage(); giclee({ x: meche.x, y: meche.y, z: 34 }, 10, 'ojw', 90); } }
+function bouleWick(v, faible) {                                 // elle part à la place de la goutte, au même prix
+  if (!perso().embrase || !(objT().morts >= NB_BOULE)) return false; objT().morts = 0; son.fusee(meche); secousse = Math.max(secousse, .12);
+  lancerN('enorme', v, { v: 170, vie: .85, r: 25, force: FORCE_BOULE, faible, tons: 'ojw', pas: j => { if (Math.random() < .5) gouttes.push({ x: j.x, y: j.y, z: j.z, vx: Math.random() * 30 - 15, vy: 0, vz: 20, braise: true }); }, fin: j => { secousse = Math.max(secousse, .16); son.allumage(); giclee(j, 22, 'abcoj', 120); if (!faible) flaques.push({ ...auBord(j), age: 0, gain: GAIN, feu: T_FEU }); } });
+  return true;
 }
-function plusWick(dt) {                                          // ramasser une flaque en feu rappelle les autres : elles reviennent en volant et brûlent tout sur leur chemin
-  const f = N2.appel; N2.appel = null; N2.rappel = Math.max(0, N2.rappel - dt);
-  if (f && N2.rappel <= 0) { const l = flaques.filter(q => q.feu > 0 && q.age > .5 && distance(q, f) < 100); if (l.length) { N2.rappel = .6; son.allumage(); son.fusee(meche); }
-    for (const q of l) { flaques.splice(flaques.indexOf(q), 1); lancerN('feuVol', [0, 0], { x: q.x, y: q.y, z: 9, v: 0, vie: 2.5, r: 14, force: .9, perce: 99, tons: 'ojw', rend: q.gain, pas(j) { if (versPoint(j, meche, Math.min(290, 70 + j.age * 480)) < 15) { rendreCire(j.rend); son.reprise(); return true; } }, fin: j => { flaques.push({ ...auBord(j), age: 0, gain: j.rend, feu: T_FEU }); return false; } }); } }
-  animerVolants(dt);
-}
-const NB_VOEU = 14;
-function compterVoeu() { if (N2.voeu < NB_VOEU && ++N2.voeu === NB_VOEU) son.pret(meche); }
-const confettis = (p, nb, V) => { for (let k = 0; k < nb; k++) { const a = Math.random() * 6.283, v = V * (.3 + Math.random() * .7); gouttes.push({ x: p.x, y: p.y, z: 12 + Math.random() * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: 30 + Math.random() * 50, confetti: 'EjGavf'[k % 6] }); } };
-function plusEmber(dt, v) {                                      // quatorze gouttes au but : elle fait un vœu et souffle. Chaque monstre soufflé se retrouve avec une bougie d'anniversaire sur la tête, qui éclate
-  if (v && N2.voeu >= NB_VOEU && meche.attente === meche.cadence) { N2.voeu = 0; son.fete(meche); secousse = Math.max(secousse, .14); confettis(meche, 24, 90); lancerN('eau', v, { vague: true, tonsV: ['E', 'O'], v: 250, vie: .55, r: 25, perce: 99, force: 1, tons: 'EjO', pas: j => { chasserTirs(j, 27, () => {}); }, touche: o => { if (N2.gateaux.length < 12 && !N2.gateaux.some(g => g.o === o)) N2.gateaux.push({ o, t: 1.15 + Math.random() * .25 }); } }); }
-  if (N2.gateaux.length) { const la = new Set(ciblesNoires()); for (const g of [...N2.gateaux]) { g.t -= dt; if (la.has(g.o) && g.t > 0) { g.x = g.o.x; g.y = g.o.y; continue; } N2.gateaux.splice(N2.gateaux.indexOf(g), 1); if (g.x === undefined) continue; son.bouquet(g); confettis(g, 18, 110); eclatN(g, 31, 1.7, 'E', 140); } }
-  animerVolants(dt);
-}
-function plusGlim(dt) {                                          // quand sa cage casse, les barreaux partent dans tous les sens, puis reviennent
-  const c = meche.cage === undefined ? 1 : meche.cage; if (c < 1 && N2.cageAv >= 1) { son.roloCogne(meche); for (let i = 0; i < 8; i++) { const a = i * .785; lancerN('barreau', [Math.cos(a), Math.sin(a)], { v: 250, vie: 1.4, r: 14, force: 1.3, rebond: 1, perce: 99, tons: 'kgh', pas(j) { if (j.age < .4) return; if (!j.rentre) { j.rentre = true; j.vus = sansGlace(); } if (versPoint(j, meche, 280) < 14) { son.toc(meche); return true; } } }); } } N2.cageAv = c;
-  animerVolants(dt);
-}
-function fendreRayon(r) { const [vx, vy] = r.v; for (const s of [-1, 1]) lancerN('lueur', [-vy * s, vx * s], { x: meche.x + vx * (r.long - 10), y: meche.y + vy * (r.long - 10), v: 210, vie: .42, r: 13, force: .4, faible: r.faible, tons: 'NKw' }); }
+function plusWick(dt) { N2.appel = null; animerVolants(dt); }
 const coeurDe = (x, y, R) => Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 6.283; return { x: x + 16 * Math.sin(a) ** 3 * R / 16, y: y - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * R / 17 }; });
 function embrasser(m, f, n = 5) {                                       // cinq rencontres : les deux moitiés s'embrassent, un grand cœur éclate et les monstres dedans restent sous le charme
   const pts = coeurDe(m.x, m.y, 20 + n * 6), pris = new Set(ciblesNoires().filter(o => atteignable(o) && (dansPoly(o, pts) || presBord(o, pts, 9 + gros(o))))); N2.coeur = { pts, t: 0 }; secousse = Math.max(secousse, .14); son.bouquet(m); giclee(m, 22, 'EOF', 150);
@@ -2618,12 +2610,6 @@ function agirBubble(dt, v) {
     }, fin: j => { eclaterBulle(j); return false; } }); }
   animerVolants(dt);
 }
-/* Les anciens doubles : le même pouvoir en plus, contre toi */
-const DOUBLES_V = {
-  WICK(r, p, dt) { p.t = (p.t || 0) + dt; if (p.t < 4.5 || feuxNuit.length < 3) return; p.t = 0; son.charge(r); for (const f of feuxNuit.splice(0)) nuit2.push({ img: 'feuVol', x: f.x, y: f.y, vx: 0, vy: 0, t: 0, vie: 3.2, r: 11, mal: 6, rebond: 0, perce: true, pas(j) { if (j.t < .65) { j.vx = Math.sin(j.t * 50) * 16; j.vy = 0; } else if (versPoint(j, r, Math.min(210, 50 + (j.t - .65) * 240)) < 16) j.vie = 0; } }); },
-  EMBER(r, p, dt) { p.t = (p.t || 0) + dt; if (p.t < 4.4) return; p.t = 0; ligneN(r, versMoi(r), .9, 20, 170, { apres: j => { tirN(j, j.s, 'eau', 215, 7, { x: j.x, y: j.y, r: 18, vague: true, vie: .8 }); zoneN(meche.x, meche.y, 27, 1.2, 7, { suit: .65 }); } }); },
-  GLIM(r, p) { const c = r.cage === undefined ? 1 : r.cage; if (c < 1 && (p.cage === undefined ? 1 : p.cage) >= 1) for (let i = 0; i < 8; i++) { const a = i * .785 + .39; tirN(r, [Math.cos(a), Math.sin(a)], 'barreau', 150, 5, { vie: 2, r: 10, perce: true, rebond: 1, pas(j) { if (j.t > .75 && versPoint(j, r, 190) < 14) j.vie = 0; } }); } p.cage = c; if (r.rayon && r.rayon.parti) { if (!p.parti) { p.parti = true; const [vx, vy] = r.rayon.v, D = r.rayon.long - 10; for (const s of [-1, 1]) tirN({ x: r.x + vx * D, y: r.y + vy * D }, [-vy * s, vx * s], 'lueur', 130, 6, { vie: .8 }); } } else p.parti = false; }
-};
 /* Duet, idée de l'utilisateur : deux bougies, deux barres de vie. Le coup frappe celle qui est de son côté ; la cire blanche soigne la blanche, la rouge soigne la rouge */
 const GAUCHE_DUET = 'b', DROITE_DUET = 'r', couleurDuet = f => f.teinte === 9 ? 'r' : 'b';
 function vivreDuet() {
@@ -3081,7 +3067,7 @@ function dessinerN2(t, devant) {
   if (devant) for (const o of N2.marques.keys()) d(dessinN(['.a.', 'aab', 'abb', '.b.']), Math.round(o.x) - 3, Math.round(o.y - 36 - (o.z || 0)));
   if (devant && N2.coeurV) { const c = N2.coeurV, R = 5 + c.n * 2.6 + Math.max(0, 1 - c.t * 4) * 3 + Math.sin(t * 7) * .8, Y = c.y - 10; peindrePoly(coeurDe(c.x, Y, R + 2.5), '#', .95, '#', .95); peindrePoly(coeurDe(c.x, Y, R), LETTRE_N[c.n > 4 && Math.floor(t * 8) % 2 ? 'O' : c.n > 1 ? 'F' : 'E'], .95, LETTRE_N.E, .95); peindreSol(c.x - R * .55, Y - R * .55, c.x - R * .55 + c.n * .6, Y - R * .55 + c.n * .6, () => ['w', 1]); }
   if (devant && P === 'TACK') for (const o of ciblesNoires()) for (let i = 0; i < (N2.enclous.get(o) || 0); i++) d(CLOU, Math.round(o.x) - 9 + i % 2 * 11, Math.round(o.y) - 10 - i * 5 - Math.round(o.z || 0));
-  if (devant) { if (N2.fuse && N2.fuse.feux) for (const p of N2.fuse.feux) dessinerImage(d, 'feuVol', p.x, p.y, 5, t); if (P === 'BUBBLE' && (N2.habit > 3 || N2.habit > 0 && Math.floor(t * 8) % 2)) d(BULLE_HABIT, Math.round(meche.x) - 18, Math.round(meche.y - 30 + Math.sin(t * 4) * 1.5)); for (const g of N2.gateaux) if (g.x !== undefined) { const Y = Math.round(g.y - 30 - (g.o.z || 0)), X = Math.round(g.x) - 3; d(dessinN(['OE', 'aO', 'OE', 'aO']), X, Y); d(IMAGES_N.feuVol.f[Math.floor(t * 12) % 3], X - 1, Y - 7); } if (N2.voeu >= NB_VOEU && perso().magique) for (let i = 0; i < 5; i++) { const a = t * 2.4 + i * 1.257; d(IMAGES_N.feuVol.f[(i + Math.floor(t * 9)) % 3], Math.round(meche.x + Math.cos(a) * 19) - 4, Math.round(meche.y - 14 + Math.sin(a) * 11)); } if (N2.pluie) { const P = N2.pluie; if (P.t < 2.8) bouffeesN({ x: P.x, y: P.y - 42, r: 34 }, t, LETTRE_N[6], LETTRE_N.N, LETTRE_N[4]); for (let i = 0; i < 16; i++) { const u = (t * 2.3 + i * .618) % 1, a = i * 2.4, R = P.r * .85 * Math.sqrt((i + .5) / 16), X = P.x + Math.cos(a) * R, Y = P.y + Math.sin(a) * R * .75; d(enLettres(['N', 'K', '6']), Math.round(X), Math.round(Y - 40 * (1 - u))); } } if (N2.nuage) bouffeesN(N2.nuage, t, LETTRE_N[6], LETTRE_N.N, LETTRE_N[4]); if (P === 'CHIME' && (N2.tour >= .5 || N2.vol > 0)) for (let i = 0; i < 6; i++) { const a = N2.phase + i * 1.047; d(enLettres(['N']), Math.round(meche.x + Math.cos(a) * 27), Math.round(meche.y - 14 + Math.sin(a) * 20)); } if (N2.fort > 0 && Math.floor(t * 10) % 2) d(enLettres(['KK', 'KK']), Math.round(meche.x) - 1 + Math.round(Math.cos(t * 7) * 15), Math.round(meche.y) - 20); for (const [o, l] of lents) if (l.f < .5 && Math.floor(t * 6) % 2) d(dessinN(['T.T']), Math.round(o.x) - 3, Math.round(o.y) - 1); }
+  if (devant) { if (N2.fuse && N2.fuse.feux) for (const p of N2.fuse.feux) dessinerImage(d, 'feuVol', p.x, p.y, 5, t); if (P === 'BUBBLE' && (N2.habit > 3 || N2.habit > 0 && Math.floor(t * 8) % 2)) d(BULLE_HABIT, Math.round(meche.x) - 18, Math.round(meche.y - 30 + Math.sin(t * 4) * 1.5)); for (const g of N2.gateaux) if (g.x !== undefined) { const Y = Math.round(g.y - 30 - (g.o.z || 0)), X = Math.round(g.x) - 3; d(dessinN(['OE', 'aO', 'OE', 'aO']), X, Y); d(IMAGES_N.feuVol.f[Math.floor(t * 12) % 3], X - 1, Y - 7); } if (N2.pluie) { const P = N2.pluie; if (P.t < 2.8) bouffeesN({ x: P.x, y: P.y - 42, r: 34 }, t, LETTRE_N[6], LETTRE_N.N, LETTRE_N[4]); for (let i = 0; i < 16; i++) { const u = (t * 2.3 + i * .618) % 1, a = i * 2.4, R = P.r * .85 * Math.sqrt((i + .5) / 16), X = P.x + Math.cos(a) * R, Y = P.y + Math.sin(a) * R * .75; d(enLettres(['N', 'K', '6']), Math.round(X), Math.round(Y - 40 * (1 - u))); } } if (N2.nuage) bouffeesN(N2.nuage, t, LETTRE_N[6], LETTRE_N.N, LETTRE_N[4]); if (P === 'CHIME' && (N2.tour >= .5 || N2.vol > 0)) for (let i = 0; i < 6; i++) { const a = N2.phase + i * 1.047; d(enLettres(['N']), Math.round(meche.x + Math.cos(a) * 27), Math.round(meche.y - 14 + Math.sin(a) * 20)); } if (N2.fort > 0 && Math.floor(t * 10) % 2) d(enLettres(['KK', 'KK']), Math.round(meche.x) - 1 + Math.round(Math.cos(t * 7) * 15), Math.round(meche.y) - 20); for (const [o, l] of lents) if (l.f < .5 && Math.floor(t * 6) % 2) d(dessinN(['T.T']), Math.round(o.x) - 3, Math.round(o.y) - 1); }
 }
 function dessinerNuit2(t) {
   if (!(sosie.vie > 0)) return; if (PERSOS[sosie.perso].nom === 'TACK' && sosie.n) peindreCadran(sosie.x, sosie.y - 1, sosie.n.a || 0, false, sosie.n.froid > 0 ? 'q' : 'd', 'p'); const d = assombrir(sprite), r = sosie;
@@ -3121,11 +3107,11 @@ const PERSOS_N = FICHES_N.map(([nom, texte, agir, cire, allure, cadence, pied, ,
 const TIRS_VITRINE = { TWIST: 'vrille', TRIO: 'petite', CORK: 'bouchon', NOD: 'zed', TWO: 'plume', BUBBLE: 'bulle', COUNT: 'cadeau', CITRO: 'citron', DRIFT: 'poisson', TACK: 'clou', DISCO: 'l1', CHIME: 'clochette', DUET: 'engrenage', ENDS: 'rose', DRIPS: 'turquoise', GAZETTE: 'bouletteG', SNAP: 'rond0' };
 for (const nom in TIRS_VITRINE) vitrines[nom] = (d, t) => { const u = t % 1.1 / 1.1; if (nom === 'ENDS') { if (u < .7) { dessinerImage(d, 'rose', 50 + u * 14, 44, 0, t); dessinerImage(d, 'rose', -2 - u * 14, 44, 0, t); } return; } if (nom === 'SNAP') { if (u < .75) dessinerImage(d, u < .3 ? 'rond0' : 'rond1', 45 + u * 11, 44, 0, t, 1, 0); return; } if (u < .8) dessinerImage(d, TIRS_VITRINE[nom], 32 + u * 16, 46 - Math.sin(u * 3.9) * 8, 0, t, 1, 0); };
 const PERSOS = [
-  { nom: 'WICK', texte: 'Her big drop bursts into flames behind what it hits. Spilled wax burns: pick up one puddle and the ones nearby fly back to her, burning all in their way.', embrase: true, plus: plusWick, tailles: TAILLES, corps: CORPS, xCorps: 7, pied: PIED, ecart: 2, oeilHaut: .4, eventail: [0], cadence: CADENCE, vide: CADENCE_VIDE },
-  { nom: 'EMBER', texte: 'Three drops, half the wax. Land enough and she makes a wish: monsters she blows on get a birthday candle that explodes. She can relight once charged.', plus: plusEmber,
+  { nom: 'WICK', texte: 'One big drop of wax. Spilled wax burns monsters until you pick it up. The wick grows with every kill: after five, the next shot is a giant ball of burning wax.', embrase: true, plus: plusWick, tailles: TAILLES, corps: CORPS, xCorps: 7, pied: PIED, ecart: 2, oeilHaut: .4, eventail: [0], cadence: CADENCE, vide: CADENCE_VIDE },
+  { nom: 'EMBER', texte: 'Three drops, strong up close, but carries half the wax. Snuffed out, she relights in a blast of confetti. Hit monsters to recharge it.',
     tailles: TAILLES_CANDY, corps: contour(['jjjjjjjjjjjj', 'ojjjjjjjjjjo', '.oojjjjjjoo.', '...oooooo...']), xCorps: 8, pied: contour(['FFF', 'FFF']), ecart: 1, oeilHaut: .3,
     eventail: [-.26, 0, .26], cadence: .46, vide: .95, magique: true, reserve: 50, allure: 1.12 },
-  { nom: 'GLIM', texte: 'A huge beam that splits in two at the end. The cage blocks a hit, then its bars fly out and back like blades. It regrows after four hits taken.', plus: plusGlim,
+  { nom: 'GLIM', texte: 'Fires a huge beam through everything, but carries a bit less wax. The cage blocks one hit, then regrows after four hits taken.',
     tailles: TAILLES_GLIM, corps: CORPS, xCorps: 7, pied: contour(['uuu', 'uuu']), ecart: 1, oeilHaut: .32, eventail: [], cadence: .5, vide: .85, lanterne: true, reserve: 75, allure: .97 },
   { nom: 'FIZZ', texte: 'Hold to spray sparks up close. She heats up as she sprays: at full heat, let go to launch a firework.',
     tailles: TAILLES_FIZZ, corps: contour(['.jjjjjjjj.', 'fdddddddde', 'fdddddddde', '.eeeeeeee.']), xCorps: 7, pied: contour(['DBB', 'CCC']), ecart: 1, oeilHaut: .32, eventail: [], cadence: .27, vide: .5, etincelle: true, reserve: 85, allure: 1.1 },
@@ -3467,7 +3453,7 @@ function tirerRayon(dt, v) {
   if (!r.parti) {
     r.parti = true; meche.penche = 1; jaillir(meche, r.v); son.rayon(meche); secousse = r.faible ? 0 : .1;
     if (meche.toile) brulerToile(meche.toile);
-    if (!gratuit() && !r.faible) meche.cire -= COUT_RAYON; fendreRayon(r);
+    if (!gratuit() && !r.faible) meche.cire -= COUT_RAYON;
   }
   const loin = Math.min(r.long, r.long * (r.t - r.charge) / .06 + 20);
   frapper(o => { const dx = o.x - meche.x, dy = o.y - meche.y, le = dx * vx + dy * vy; return le > 0 && le < loin + 8 && Math.abs(dx * vy - dy * vx) < DEMI_RAYON + 8; },
@@ -3670,6 +3656,7 @@ function dessinerMeche(t) {
   const y = meche.y, z = (carte ? meche.saut ? meche.z : meche.chute ? -meche.chute.t * 60 : 0 : 0) + (meche.bond || 0) + (BETE.bassinoire.o.vol2 ? meche.haut2 || 0 : 0); if (z > 0) ombre(Math.round(meche.x), Math.round(y), 9); meche.y -= z;
   if (meche.plat > 0) dessinerPlate(t); else peindreFine(meche, Math.round(meche.x), Math.round(meche.y), tailleFine(meche), () => dessinerPerso(sprite, meche, t, eteinte), { def: deformationDe(meche) }); meche.y = y;
 }
+function flammeSimple(sprite, m, t, P, x, haut) { const k = m === meche && P.embrase ? HAUT_MECHE[Math.min(NB_BOULE, objT().morts || 0)] : 0, pret = k === 8 && Math.floor(t * 8) % 2; if (k) sprite(Array(k + 2).fill('####').map((r, i) => i % 3 ? '#rr#' : '#cr#'), x - 2, haut - k - 1); sprite(FLAMMES[Math.floor(t * (k === 8 ? 18 : 9)) % 3], x - 5 - Math.round(m.vx / 45), haut - 11 - k); if (pret) for (const s of [-1, 1]) sprite(['j', 'o'], x + s * 9, haut - 9 - k); }
 function dessinerPerso(sprite, m, t, eteinte) {                 // sprite : le pinceau, celui du jeu ou celui de l'écran de choix
   if (m.penche) return dessinerPenchee(sprite, m, t, eteinte);
   const P = PERSOS[m.perso], T = P.tailles[Math.max(0, Math.min(5, Math.ceil((m.cire * 100 / reserve(P) - CIRE_MIN) / (100 - CIRE_MIN) * 6) - 1))];
@@ -3688,7 +3675,7 @@ function dessinerPerso(sprite, m, t, eteinte) {                 // sprite : le p
     sprite(TIGE, x - 3, haut - 6); if (!eteinte) sprite((m.chaud >= 1 && Math.floor(t * 12) % 3 ? ETOILES_CHAUDES : ETOILES)[Math.floor(t * (m.jet ? 22 : 11)) % 3], x - 8, haut - 14);
     if (!eteinte && m.chaud >= 1) for (let i = 0; i < 3; i++) { const a = t * 8 + i * 2.09; sprite(['ww', 'jj'], Math.round(x + Math.cos(a) * 12) - 1, Math.round(haut - 7 + Math.sin(a) * 7)); }      // prête : la fusée partira quand on lâche
   }
-  else if (!eteinte) P.lanterne ? sprite(PETITES_FLAMMES[Math.floor(t * 9) % 3], x - 2 - Math.round(m.vx / 90), haut - 5) : P.suie ? m.sansFlamme ? sprite([Math.floor(t * 8) % 2 ? 'RP' : 'PQ', 'Q#'], x - 1, haut + T.pli - 1) : flammeDeSoot(sprite, m, t, x, haut + T.pli) : sprite(FLAMMES[Math.floor(t * 9) % 3], x - 5 - Math.round(m.vx / 45), haut - 11);
+  else if (!eteinte) P.lanterne ? sprite(PETITES_FLAMMES[Math.floor(t * 9) % 3], x - 2 - Math.round(m.vx / 90), haut - 5) : P.suie ? m.sansFlamme ? sprite([Math.floor(t * 8) % 2 ? 'RP' : 'PQ', 'Q#'], x - 1, haut + T.pli - 1) : flammeDeSoot(sprite, m, t, x, haut + T.pli) : flammeSimple(sprite, m, t, P, x, haut);
   if (P.magique && !eteinte && m.rallume >= 1) for (let i = 0; i < 3; i++) {      // prête à se rallumer : des étincelles de fête tournent autour de sa flamme
     const a = t * 5 + i * 2.09; sprite([TEINTES[i][0].repeat(2), TEINTES[i].repeat(1)], Math.round(x + Math.cos(a) * 9) - 1, Math.round(haut - 5 + Math.sin(a) * 6));
   }
@@ -5885,7 +5872,7 @@ function animerDouble(dt) {                                     // il avance ver
     }
     r.regard = direction(...r.v);
   }
-  if (DOUBLES_V[P.nom] && r.etape !== 'sort') { r.p = r.p || {}; DOUBLES_V[P.nom](r, r.p, dt); }
+
   const lisse = 1 - Math.exp(-11 * dt); r.vx += (vx - r.vx) * lisse; r.vy += (vy - r.vy) * lisse;
   r.x = Math.max(MUR + 12, Math.min(L - MUR - 12, r.x + r.vx * dt)); r.y = Math.max(MUR + 18, Math.min(S - MUR - 8, r.y + r.vy * dt));
   r.pas += dt * (8 + Math.min(6, Math.hypot(r.vx, r.vy) * .08));      // ses pas ne s'arrêtent jamais, même quand il tire
@@ -9007,7 +8994,8 @@ const BUTIN = { ...BUTINS_N, frigo: ['tole', 'tole', 'tole', 'tole', 'rivet', 'r
   paillasson: ['cle', 'paille', 'paille', 'paille', 'paille', 'paille', 'piece', 'fumee'], soulier: ['chaussette', 'lacet', 'lacet', 'piece', 'fumee'], miroir: ['eclat', 'eclat', 'eclat', 'eclat', 'eclat', 'eclat'], double: ['ame', 'goutte', 'goutte', 'goutte', 'goutte', 'goutte'] };
 const CHANCE_CIRE = .08, CHANCE_PETIT = .02, PETITES_BETES = ['papillon', 'papillonNoir', 'cafard'], GAIN_CIRE = 15, SANS_CIRE = ['petit', 'horloge', 'frigo', 'piano', 'baignoire', 'grosetabli', 'miroir', 'double', 'cage', 'soeur', 'rouages', 'finSoot'];
 function cireDe(o, genre) {                                     // dans la maison, un monstre battu laisse parfois un petit tas de cire
-  if (!manoir.actif || etat !== 'jeu' || eteinte || SANS_CIRE.includes(genre) || genre === 'soulier' && o.P.souliers.some(s => s.vie > 0) || genre === 'papillon' && essaim.liste.length || genre === 'papillonNoir' && noirs.liste.length) return;
+  if (etat !== 'jeu' || eteinte || SANS_CIRE.includes(genre) || genre === 'soulier' && o.P.souliers.some(s => s.vie > 0) || genre === 'papillon' && essaim.liste.length || genre === 'papillonNoir' && noirs.liste.length) return;
+  compterWick(); if (!manoir.actif) return;
   if (aFlamme('rose')) { meche.cire = Math.min(reserve(), meche.cire + 2); petitGain(2, 'WAX'); }
   if (Math.random() < (PETITES_BETES.includes(genre) ? CHANCE_PETIT : CHANCE_CIRE)) manoir.butins.push({ type: 'tas', gain: GAIN_CIRE, x: o.x, y: o.y, z: 12, vx: Math.random() * 40 - 20, vy: Math.random() * 30 - 15, vz: 90, age: 0, peindre: dessinerButin });
 }
@@ -10822,7 +10810,7 @@ function preparerEntree() {                                     // tout est tir�
   const m = manoir; if (m.depart === 'cuisine') return preparerCuisine(); if (m.depart === 'salon') return ouvrirNiveau('salon'); if (m.depart === 'concert') return allerConcert(); if (m.depart === 'bain') return ouvrirNiveau('bain'); if (m.depart === 'atelier') return ouvrirNiveau('atelier'); if (m.depart === 'scierie') return allerScierie(); if (NIVEAUX[m.depart]) return allerNiveau(m.depart, true); if (m.depart === 'thermes') return allerThermes(); if (m.depart === 'boutique') return ouvrirNiveau('boutique', { scrap: 40 }); if (m.depart === 'balade') { maisons = {}; return visiter('entree'); } choisirNiveau('entree');
   viderEntree();
   const task = TASKS.includes(m.choix) ? m.choix : auHasard(TASKS.filter(n => n !== m.task));
-  Object.assign(m, { miroir: Math.random() < .5, meubles: [], objets: [], butins: [], task, noir: null, enigme: null, tresors: [], obj: {}, etage: 0, suiteB: '', choixObjets: null, rat: null, epreuves: null, etal: null, ratVif: null, paiements: [], chand: null, chandP: null, chandT: null, chandMot: false, battus: null, dePris: null, berceuse: 0, remontoir: 0, eclairT: 0, chrono: 0, scrap: 0, poche: [], main: [], cles: melanger([0, 1, 2, 3]).slice(0, 1), repos: null, reposFait: false, reposTemps: 0, lumiere: 0, brulees: 0, colere: 0, piqure: 1.5, prochainPli: 1.2, cercle: 0, vent: null, gagne: 0, repit: 0, vues: new Set(), lieux: {}, lieu: '', sortieOuverte: false, envol: undefined, annonce: null, annonces: [], conseil: null, reposVu: false, cartes: [], gains: [], scrapVu: false });
+  Object.assign(m, { miroir: Math.random() < .5, meubles: [], objets: [], butins: [], task, noir: null, enigme: null, tresors: [], obj: {}, etage: 0, suiteB: '', choixObjets: null, rat: null, epreuves: null, etal: null, ratVif: null, paiements: [], chand: null, chandP: null, chandT: null, chandMot: false, battus: null, dePris: null, berceuse: 0, remontoir: 0, eclairT: 0, chrono: 0, scrap: 0, poche: [], main: [], cles: melanger([0, 1, 2, 3]).slice(0, 1), repos: null, reposFait: false, reposTemps: 0, lumiere: 0, brulees: 0, colere: 0, piqure: 1.5, prochainPli: 1.2, plus: {}, sciures: [], frais: false, frigoOuvert: false, nordOuvert: false, atelierFait: false, salonFini: false, sommeVu: false, bavoirVu: false, cercle: 0, vent: null, gagne: 0, repit: 0, vues: new Set(), lieux: {}, lieu: '', sortieOuverte: false, envol: undefined, annonce: null, annonces: [], conseil: null, reposVu: false, cartes: [], gains: [], scrapVu: false });
   for (const n in effets) effets[n] = 0;
   nouvelleCarte(m.graineVoulue);      // une autre maison a chaque partie
   fermer('salle', true); fermer('arene', false);
@@ -11100,10 +11088,12 @@ function preparerSecrets() {                                    // la carte vien
     for (const k of q.cases) c.mur[k] = 1; for (const k of zoneMur) c.murer(k % CW, Math.floor(k / CW));
   }
 }
+const CHANCE_CACHE = .4;
+function tresorCache() { const m = manoir, l = libresT(OBJETS_RAT).filter(n => !(m.choixObjets || []).some(c => c.nom === n) && !m.butins.some(b => b.nom === n) && !m.meubles.some(q => (q.contenu || []).some(c => c.nom === n))); return l.length && Math.random() < CHANCE_CACHE ? { type: 'objet', nom: auHasard(l) } : { type: auHasard(CIRES) }; }
 function ouvrirSecret(q) {
   const c = carte, m = manoir; q.ouvert = true; for (const k of q.cases) { c.mur[k] = 0; c.vus[k] = 1; } let n = 0;
   for (const k of q.zoneMur) for (let j = 0; j < MUR; j++) for (let i = 0; i < MUR; i++) { const p = (Math.floor(k / CW) * MUR + j) * L + k % CW * MUR + i; c.idx[p] = q.indices[n]; c.plein[p] = q.pleinOuvert[n++]; }
-  c.ou = -1; champ.cle = ''; m.meubles.push({ nom: coffre(), x: q.coffre.x, y: q.coffre.y, zone: q.zone, libre: true, recoin: true, fouille: 0, vide: false, contenu: [{ type: auHasard(CIRES) }, { type: 'scrap' }, { type: 'scrap' }, { type: 'scrap' }, { type: 'tas' }], peindre: dessinerMeuble });
+  c.ou = -1; champ.cle = ''; m.meubles.push({ nom: coffre(), x: q.coffre.x, y: q.coffre.y, zone: q.zone, libre: true, recoin: true, fouille: 0, vide: false, contenu: [tresorCache(), { type: 'scrap' }, { type: 'scrap' }, { type: 'scrap' }, { type: 'tas' }], peindre: dessinerMeuble });
   annoncer('SECRET PASSAGE', 1.8); son.fracas(q); son.bois(q); secousse = .24; poussiere(q.x, q.y + 6, 26); eclaterBois(q.x, q.y, 14, 18);
 }
 function animerSecrets(dt) {                                    // rester contre le mur fendu, ou tirer dessus, le fait tomber
@@ -11145,6 +11135,7 @@ function ramasser(dt) {
     if (b.age < .5 || Math.hypot(b.x - meche.x, b.y - meche.y) > (b.type === 'tas' || CIRES.includes(b.type) ? PORTEE_CIRE * deLoin() : 18)) continue;
     if (b.type === 'scrap' || b.type === 'flaque') { if (b.type === 'scrap' && aFlamme('doree') && Math.random() < .2) b.scrap = 2; if (b.type === 'scrap' && aTresor('p_carte')) b.scrap = (b.scrap || 1) * 2; m.scrap += b.scrap || 1; son.clesTintent(b); petitGain(b.scrap || 1, 'SCRAP'); if (!m.scrapVu) { m.scrapVu = true; montrerCarte('scrap'); } if (b.type === 'flaque') { annoncer('YOUR LAST PUDDLE', 1.8); try { localStorage.removeItem('melting-flaque'); } catch {} } }
     else if (b.type === 'tas') { if (meche.cire >= reserve() - 1) continue; const avant = meche.cire; meche.cire = Math.min(reserve(), meche.cire + (b.gain || 30) * (aTresor('cuillere') ? 1.5 : 1)); petitGain(Math.max(1, Math.round(meche.cire - avant)), 'WAX'); son.reprise(); }
+    else if (b.type === 'objet') { if (aTresor(b.nom)) { b.type = 'scrap'; b.scrap = 5; continue; } prendreTresor(b.nom, b); }
     else if (b.type === 'recette') prendreMorceau(b);
     else if (b.type === 'cle') { m.main.push(b.cle); son.clesTintent(b); montrerCarte('cle', b.cle); }
     else { if (m.poche.includes(b.type) || m.poche.length > 1) continue; m.poche.push(b.type); son.pret(b); montrerCarte(b.type); }
@@ -11152,6 +11143,7 @@ function ramasser(dt) {
   }
 }
 function dessinerButin(t) {
+  if (this.type === 'objet') { const g = IMAGES_TRESOR[this.nom].im, X = Math.round(this.x), Y = Math.round(this.y); lueurDefi(X, Y, 30, 20, 'j', .28); ombre(X, Y + 1, 7); return sprite(g, X - Math.round(g[0].length / 2), Y - Math.round(this.z) - g.length + 2 + Math.round(Math.sin(t * 3 + this.x) * 1.5), 1.1); }
   const im = this.type === 'recette' ? BOUTS_RECETTE[this.f] : this.type === 'scrap' ? IMAGE_SCRAP[this.tour] : this.type === 'tas' ? this.gain ? IMAGE_PETIT_TAS : IMAGE_TAS : this.type === 'cle' ? IMAGES_CLE[this.cle] : this.type === 'flaque' ? IMAGE_SECHE : IMAGES_CIRE[this.type], x = Math.round(this.x - im[0].length / 2), y = Math.round(this.y - this.z - im.length + (this.type === 'flaque' ? 7 : 3 + Math.sin(t * 4 + this.x) * 1.5));
   if (this.type === 'flaque') { sprite(im, x, y, Math.max(.7, forceA(this))); return sprite(IMAGE_SCRAP[0], Math.round(this.x) - 5, y - 1 + Math.round(Math.sin(t * 3)), 1); }
   ombre(Math.round(this.x), Math.round(this.y) + 1, 5); sprite(im, x, y, Math.max(.8, forceA(this)));
@@ -18212,10 +18204,10 @@ const couineRat = (haut = 1) => son.bruit(manoir.ratVif, .16, (s, t, { ton }) =>
 function installerBoutique() {
   const m = manoir, P = { x: mx(29.5), y: my(25) }; m.rat = m.rat || { visites: 0, dettes: 0 }; m.rat.visites++; m.reposFait = true; m.lumiere = 150; meche.somme = 0; for (const l of carte.lampes) l.feu = true;
   m.ratVif = { x: P.x, y: P.y + 3, temps: 0, saut: 0, cache: 0, humeur: '', humeurT: 0, mot: '', motT: 0, dernier: '', ennui: 0, regard: 0, peindre: dessinerMontePlats };
-  const cires = CIRES.filter(c => !m.poche.includes(c)), objets = OBJETS_RAT.filter(n => !(m.tresors || []).includes(n) && (n !== 'allumettes' || tireDesGouttes()));
-  const stock = [{ genre: 'soin' }, { genre: 'cire', cire: auHasard(cires) }, ...melanger(objets).slice(0, nbEtals() - 2).map(nom => ({ genre: 'tresor', nom }))]; while (stock.length < nbEtals()) stock.push({ genre: 'cire', cire: auHasard(cires) }); const places = [...PLACES_RAT.slice(0, stock.length)]; if (etageMaison() > 1) { const l = OBJETS_NOIRS.filter(n => !(m.tresors || []).includes(n)); if (l.length) { stock.push({ genre: 'tresor', fort: true, nom: auHasard(l) }); places.push(PLACE_FORT); } }
+  const cires = CIRES.filter(c => !m.poche.includes(c)), objets = libresT(OBJETS_RAT);
+  const stock = [{ genre: 'soin' }, { genre: 'cire', cire: auHasard(cires) }, ...melanger(objets).slice(0, nbEtals() - 2).map(nom => ({ genre: 'tresor', nom }))]; while (stock.length < nbEtals()) stock.push({ genre: 'cire', cire: auHasard(cires) }); const places = [...PLACES_RAT.slice(0, stock.length)]; if (etageMaison() > 1) { const l = libresT(OBJETS_NOIRS); if (l.length) { stock.push({ genre: 'tresor', fort: true, nom: auHasard(l) }); places.push(PLACE_FORT); } }
   m.etal = stock.map((s, i) => ({ ...s, prix: prixRat(s.fort ? 'fort' : s.genre), x: mx(places[i][0]), y: my(places[i][1]) + 2, sx: mx(places[i][0]), sy: my(places[i][1] + 1.2), tenu: 0, libre: true, vendu: 0, i, peindre: dessinerEtal }));
-  if (etageMaison() > 0) { const l = PACTES.filter(n => !(m.tresors || []).includes(n) && (n !== 'p_temps' || objets.length)); if (l.length) m.etal.push({ genre: 'pacte', nom: auHasard(l), prix: 0, x: mx(22), y: my(30.6) + 2, sx: mx(22), sy: my(31.9), tenu: 0, libre: true, vendu: 0, i: 5, peindre: dessinerEtal }); }
+  if (etageMaison() > 0) { const l = libresT(PACTES).filter(n => n !== 'p_temps' || objets.length); if (l.length) m.etal.push({ genre: 'pacte', nom: auHasard(l), prix: 0, x: mx(22), y: my(30.6) + 2, sx: mx(22), sy: my(31.9), tenu: 0, libre: true, vendu: 0, i: 5, peindre: dessinerEtal }); }
 }
 function allerBoutique(garde = bagages()) { ouvrirNiveau('boutique', garde); }
 function essaiBoutique() { reglerSalle(true); manoir.depart = 'boutique'; recommencer(); }      // menu de test
@@ -18227,7 +18219,7 @@ function acheter(s, dette) {
   r.humeurT = 1.8; couineRat(1.2); poussiere(s.x, s.y - 20, 6);
   if (s.genre === 'soin') { const avant = meche.cire; meche.cire = Math.min(reserve(), meche.cire + reserve() * SOIN_RAT); petitGain(Math.max(1, Math.round(meche.cire - avant)), 'WAX'); son.reprise(); for (let k = 0; k < 26; k++) gouttes.push({ x: s.x, y: s.y, z: 26, vx: (meche.x - s.x) * 2 + Math.random() * 40 - 20, vy: (meche.y - s.y) * 2 + Math.random() * 30 - 15, vz: 40 + Math.random() * 30 }); }
   else if (s.genre === 'cire') { m.poche.push(s.cire); montrerCarte(s.cire); son.pret(meche); }
-  else if (s.nom === 'p_temps') { m.chrono += T_LOST; const l = OBJETS_RAT.filter(n => !(m.tresors || []).includes(n) && !m.etal.some(e => e.nom === n && !e.vendu) && (n !== 'allumettes' || tireDesGouttes())); prendreTresor(auHasard(l.length ? l : OBJETS_RAT.filter(n => !(m.tresors || []).includes(n)))); }
+  else if (s.nom === 'p_temps') { m.chrono += T_LOST; const l = libresT(OBJETS_RAT).filter(n => !m.etal.some(e => e.nom === n && !e.vendu)); prendreTresor(auHasard(l.length ? l : libresT(OBJETS_RAT))); }
   else prendreTresor(s.nom, s);
 }
 function animerBoutique(dt) {
@@ -18446,7 +18438,7 @@ function sortirNoir() {                                          // et on retrou
   tirs.length = gouttes.length = flaques.length = 0; flaques.push(...s.flaques); if (m.enigme) { m.enigme.etat = 'fini'; } Object.assign(meche, { x: s.x, y: s.y, vx: 0, vy: 0, niv: undefined, saut: null, chute: null, tunnel: null, sur: { x: s.x, y: s.y }, rayon: null }); protege = 2; noirSauve = null; for (const q of soeurs) Object.assign(q, { x: meche.x, y: meche.y + 1 }); son.allumage(); annoncer('BACK INTO THE LIGHT', 2.2); suivreCamera(0);
 }
 function gagnerNoir() {
-  const m = manoir, n = m.noir; if (n.etat !== 'joue') return; n.etat = 'prix'; n.temps = 0; meche.chute = null; for (const o of m.objets) o.reveil = 0; m.objets = []; son.pret(meche); son.ding(meche); secousse = .25; annoncer('THE DARK LETS GO', 2.4); const l = OBJETS_NOIRS.filter(o => !(m.tresors || []).includes(o)), P = n.nom === 'dalles' ? n.fin : { x: carte.centre.x, y: carte.centre.y };
+  const m = manoir, n = m.noir; if (n.etat !== 'joue') return; n.etat = 'prix'; n.temps = 0; meche.chute = null; for (const o of m.objets) o.reveil = 0; m.objets = []; son.pret(meche); son.ding(meche); secousse = .25; annoncer('THE DARK LETS GO', 2.4); const l = libresT(OBJETS_NOIRS), P = n.nom === 'dalles' ? n.fin : { x: carte.centre.x, y: carte.centre.y };
   n.prix = { x: P.x, y: P.y, nom: l.length ? auHasard(l) : null, tenu: 0, libre: false, peindre: dessinerPrix };
 }
 function animerNoir(dt) {
@@ -19274,7 +19266,9 @@ function dessinerOndeObjet(o, u) {                               // l'éclair qu
 /* ---------- Une Task finie laisse deux objets : on en garde un ---------- */
 const OBJETS_SOL = ['mouche', 'luciole', 'bouton', 'souris', 'toile', 'soldat', 'fantome', 'dent', 'popcorn', 'bonbon', 'minuteur', 'glacon', 'crane', 'lacet', 'oignon', 'pansement', 'casserole', 'voile', 'sels', 'punaises', 'cactus', 'poupee', 'souliers', 'briquet', 'suif', 'lunettes', 'loupe', 'fourchette', 'pressepapier', 'ruban', 'bille', 'pile', 'gomme', 'tirelire', 'couronne', 'album', 'photo', 'de_pipe', 'piment', 'confiture', 'poivre', 'parapluie', 'trefle', 'plan', 'coupon', 'fromage', 'montre', 'bouillotte', 'paille', 'clochette', 'oeil', 'sucette', 'remontoir', 'petard', 'theiere', 'passe', 'os', 'reveil', 'boussole'];
 OBJETS_RAT.push(...OBJETS_SOL); OBJETS_NOIRS.push('griffe', 'lune', 'coeur', 'dragon'); PACTES.push('p_encre', 'p_boulet', 'p_or', 'p_carte');
-const libresT = l => l.filter(n => !(manoir.tresors || []).includes(n) && (n !== 'allumettes' || tireDesGouttes()));
+const INUTILES = { SOOT: ['griffe', 'pile', 'gomme', 'cuillere', 'paille'], HONEY: ['cuillere', 'paille'], DUET: ['cuillere'], TALLOW: ['loupe', 'pressepapier'], FIZZ: ['loupe'] };      // mesure bougie par bougie
+function sertA(n, P = perso()) { return n === 'allumettes' ? tireDesGouttes(P) : !(INUTILES[P.nom] || []).includes(n); }
+const libresT = l => l.filter(n => !(manoir.tresors || []).includes(n) && sertA(n));
 function proposerObjets(liste = OBJETS_RAT) {
   const m = manoir, l = melanger(libresT(liste)).slice(0, 2); if (enBalade() || !l.length) return; const sol = k => { for (const [r, h] of [[34, 0], [34, 26], [34, -26], [22, 34], [22, -34], [46, 0]]) { const p = { x: meche.x + (k ? r : -r), y: meche.y + h }; if (!carte || solPlat(p.x, p.y, 11) && !dansMeuble(p.x, p.y, 12, 8) && voieLibre(meche, p)) return p; } return tenir({ x: meche.x + (k ? 30 : -30), y: meche.y }, 12, 12, 6); };
   m.choixObjets = l.map((nom, i) => ({ nom, ...sol(i), z: 0, age: -.5 - i * .15, tenu: 0, libre: false, peindre: dessinerDon })); m.choixObjets.niveau = m.niveau; annoncer(l.length > 1 ? 'A GIFT: KEEP ONE OF THESE' : 'A GIFT FOR YOU', 2.4);
