@@ -4882,7 +4882,7 @@ function dessinerChapeau(c, t) {                                // il tourne sur
   poserImage(tourner(chapeauBrut, 12, 6, 6, 3, Math.sin(a), -Math.cos(a)), Math.round(c.x), Math.round(c.y) - 14, forceA(c));
 }
 /* ---------- Le Paillasson : plat, il est intouchable. Il se soulève sous Mèche et la fait glisser, ou s'enroule et fonce. ---------- */
-const VIE_PAILLASSON = 15, DEGATS_GLISSE = 8, DEGATS_ROULEAU = 12, GLISSADE = .55, T_PIEGE = .46, T_ENROULE = .34, T_CAP = .14, T_PLIE = .1, V_RAMPE = 178, V_ROULE = 474, T_DEBOUT = .85, T_SONNE = 1.1;
+const VIE_PAILLASSON = 10, DEGATS_GLISSE = 8, DEGATS_ROULEAU = 12, GLISSADE = .55, T_PIEGE = .46, T_ENROULE = .34, T_CAP = .14, T_PLIE = .1, V_RAMPE = 150, V_ROULE = 400, T_DEBOUT = .85, T_SONNE = 1.1;
 const nouveauPaillasson = actif => ({ actif, x: 0, y: 0, vie: 0, retour: .8, mort: 0, flash: 0, etape: 'dort', temps: 0, duree: 0, k: 0, face: 0, gueule: 0, rebond: 0, phase: 0, roul: 0, vitesse: 0, cx: 1, cy: 0 });
 const paillasson = nouveauPaillasson(true), DEMI_ROULEAU = 25;      // demi-largeur de son couloir, dessiné et touché
 const debout = m => ['souleve', 'debout', 'assomme'].includes(m.etape), rouleau = m => m.etape === 'roule' || m.etape === 'enroule' && m.temps > T_PLIE;
@@ -4933,7 +4933,7 @@ function animerPaillasson(dt) {
   } else if (m.etape === 'enroule') {
     if (m.temps < T_CAP) { m.cx = dx / n; m.cy = dy / n; }
     m.roul -= dt * 8;                                           // il prend son élan à reculons
-    if (m.temps > T_ENROULE) { passer('roule'); m.vitesse = 224; son.fonce(m); }
+    if (m.temps > T_ENROULE) { passer('roule'); m.vitesse = 190; son.fonce(m); }
   } else if (m.etape === 'roule') {
     m.vitesse = Math.min(V_ROULE, m.vitesse + 950 * dt); m.roul += m.vitesse * dt / 8;
     const x = m.x += m.cx * m.vitesse * dt, y = m.y += m.cy * m.vitesse * dt;
@@ -10381,11 +10381,11 @@ function tenirPiece(dt) {
   const m = manoir, l = reveilles(), tremblants = m.objets.filter(o => o.reveil > 0), ici = zoneDe(meche); if (m.phase === 'boss' || m.phase === 'vague' || !l.length && !tremblants.length) { m.piece = ''; carte.enclos = 0; m.dehors = 0; return; }
   if (!m.piece) m.piece = tremblants.length ? tremblants[0].sien || m.lieu : l[0].x === undefined || zoneDe(l[0]) === 'couloir' ? ici : zoneDe(l[0]);
   carte.enclos = Math.max(0, carte.noms.indexOf(m.piece)); if (ici === m.piece) { m.dehors = 0; return; }
-  m.dehors += dt; for (const o of tremblants) { o.reveil = 0; o.repris = true; const q = m.defi ? null : m.lieux[m.piece]; if (!q) { o.dormeur = true; continue; } q.file.push(o); q.leves = 0; }
+  m.dehors += dt; for (const o of tremblants) { o.reveil = 0; o.repris = true; const q = m.defi || m.phase === 'task' ? null : m.lieux[m.piece]; if (!q || q.fait) { o.dormeur = true; continue; } q.file.push(o); q.leves = 0; }
   if (m.dehors > .2) for (const o of l) if ((o.souliers || o === essaim || o === noirs || o.vie > 0 && o.etape !== 'meurt') && (auRepos(o) || m.dehors > 2.2)) rendormir(o);      // il finit d'abord le coup qu'il a commencé
 }
 function rendormir(o) {
-  const m = manoir, l = m.defi ? null : m.lieux[m.piece]; let f = null; o.vuT = 0;
+  const m = manoir, l = m.defi || m.phase === 'task' || m.lieux[m.piece] && m.lieux[m.piece].fait ? null : m.lieux[m.piece]; let f = null; o.vuT = 0;
   if (o === paillasson) { o.etape = 'dort'; o.temps = 0; return; }
   if (o.sorte) { f = creerObjet('drap', o.x, o.y, { i: draps.indexOf(o), garde: o.vie, repris: true }); o.actif = false; o.vie = 0; ames.delete(o); if (l) { l.file.push(f); l.leves = 0; } else f.dormeur = true; return; }
   if (o.porte) { o.etape = 'dort'; o.temps = 0; if (o.dormeur || !l) return; portes.splice(portes.indexOf(o), 1); f = poserObjet('porte', o.x, o.y, { modele: o }); }
@@ -10440,8 +10440,28 @@ function renforts() {                                           // le nuage magi
   for (let k = 0; k < NB_DOUBLES && places.length; k++) { const t = sac.shift(), { x, y } = places.pop(), d = { dormeur: true }; m.folie.push(typeof t === 'number' ? poserPaire(t, x, y, d) : t === 'paillasson' ? copierPaillasson(x, y) : t === 'mites' ? creerMites(x, y, { ...d, cache: true }) : creerObjet(t, x, y, d)); }
 }
 const resteFolie = () => (manoir.folie || []).length + manoir.objets.filter(o => o.reveil > 0).length + reveilles().length;
-function animerFolie(dt) {                                      // les monstres qui restaient se réveillent un par un et viennent à pied
-  const m = manoir, f = m.folie || [];
+/* Dans la folie, personne ne reste en arrière : un monstre qui n'arrive pas à te rejoindre (coincé contre un meuble, arrêté par une lampe) reprend le chemin à pied, jusqu'à toi */
+const T_PERDU = 3, V_RAPPEL = 125;
+function pointChemin(o) {                                       // le prochain point du chemin ; trop loin de lui, le plus proche
+  const p = etapeVers(o, 1); if (p) return p; const W = CW * 2; let d2 = 1e12, q = null;
+  for (let i = 0; i < champ.vers.length; i++) if (champ.vers[i] >= 0) { const x = i % W * 14, y = Math.floor(i / W) * 14, d = (x - o.x) ** 2 + (y - o.y) ** 2; if (d < d2) { d2 = d; q = { x, y }; } } return q;
+}
+function rappelerUn(o, dt, porter) {                             // porter : déplace le monstre entier
+  const g = o.rappel || (o.rappel = { t: 0, x: 0, y: 0, suit: false }), d = Math.hypot(o.x - meche.x, o.y - meche.y); if (aVue(o) || d < 130 && vue(meche, o)) { g.t = 0; g.suit = false; return; }
+  if ((g.t += dt) < T_PERDU) return; if (!g.suit) { g.suit = true; g.x = o.x; g.y = o.y; }
+  let reste = V_RAPPEL * dt; for (let k = 0; k < 4 && reste > .01; k++) { const p = pointChemin(g); if (!p) return; const x = p.x - g.x, y = p.y - g.y, n = Math.hypot(x, y); if (n < .01) break; const v = Math.min(n, reste); g.x += x / n * v; g.y += y / n * v; reste -= v; }
+  porter(g.x - o.x, g.y - o.y); o.x = g.x; o.y = g.y; o.niv = carte.niveau[caseDe(o.x, o.y)]; o.nx = o.x; o.ny = o.y;
+}
+function rappelerFolie(dt) {
+  for (const o of reveilles()) {
+    if (o === essaim || o === noirs) { for (const p of o.liste) rappelerUn(p, dt, () => {}); continue; } if (o.vie <= 0) continue;
+    const suivre = s => (x, y) => { s.x0 += x; s.x1 += x; s.y0 += y; s.y1 += y; };
+    rappelerUn(o, dt, (x, y) => { if (o.souliers) for (const s of o.souliers) { s.x += x; s.y += y; suivre(s)(x, y); } });
+    if (o.souliers) for (const s of o.souliers) if (s.vie > 0) rappelerUn(s, dt, suivre(s));      // une chaussure ne reste jamais seule derrière un mur
+  }
+  for (const c of clefs) if (!porteCles.actif) rappelerUn(c, dt, () => {});
+}function animerFolie(dt) {                                      // les monstres qui restaient se réveillent un par un et viennent à pied
+  const m = manoir, f = m.folie || []; rappelerFolie(dt);
   if (!f.length && !eveilles() && !m.objets.some(o => o.reveil > 0) && !clefs.length) { for (const n of m.fous || []) allumer(n); son.allumage(); son.pret(meche); m.gagne = .01; return; }
   if (!f.length || complet() || (m.repit += dt) < .7) return;
   const loin = o => Math.hypot(o.x - meche.x, o.y - meche.y); f.sort((a, b) => loin(a) - loin(b)); const o = f.find(o => !memeSorte(o)); if (!o) return; m.repit = 0; if (o.cache) rapprocherMites(o); secouer(o);
