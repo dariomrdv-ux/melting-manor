@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0d080a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Melting Manor</title>
 <style>
 html,body{height:100%;margin:0}
@@ -111,6 +111,18 @@ button:focus-visible{outline:4px solid #ee6c20}
 #test input{accent-color:#c22b30;margin:0}
 #test input[type=checkbox]{width:18px;height:18px}
 #test button{border-width:4px;padding:6px}
+html,body{overscroll-behavior:none}
+.manette{position:fixed;left:0;top:0;z-index:1;pointer-events:none;image-rendering:pixelated;will-change:transform}.manette[hidden]{display:none}
+.cire-doigt{position:fixed;z-index:2;padding:0;border:0;background:none;touch-action:none}.cire-doigt[hidden]{display:none}.cire-doigt canvas{width:54px;image-rendering:pixelated}.cire-doigt:active{transform:translateY(3px)}
+html:not(.tactile) .au-doigt,html.tactile .au-clavier{display:none!important}
+html.tactile,html.tactile *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html.tactile button{touch-action:manipulation}
+html.tactile #pause{left:auto;right:6px;bottom:auto;top:52px;transform:none}html.tactile #pause canvas,html.tactile #plein canvas{width:46px}
+html.tactile #pause:not([hidden])~#plein{display:none}
+html.tactile #test:not([open]){top:104px;right:6px;width:auto;opacity:.6}html.tactile #test:not([open]) summary{padding:4px 6px;font-size:10px;border-width:3px}
+@media (orientation:landscape){html.tactile #test:not([open]){top:52px;right:60px}}
+@media (orientation:landscape) and (max-height:480px){html.tactile #menu#menu.perso #choix>button:last-of-type{position:fixed;left:8px;top:8px;z-index:70}html.tactile #menu#menu.perso #detail{height:auto}}
+html.tactile:has(#menu:not([hidden]):not(.accueil):not(.titre)) #test:not([open]){display:none}
 </style>
 </head>
 <body>
@@ -459,16 +471,62 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => appuyees.delete(e.code));
 addEventListener('blur', () => { appuyees.clear(); doigts.clear(); });
+/* ---------- Au doigt : deux manettes en bois et en cire. Pouce gauche pour marcher, pouce droit pour tirer ---------- */
+let tactile = matchMedia('(pointer: coarse)').matches;
+const RAYON_DOIGT = 45, manettes = {}, boutonsCire = [];
+function passerAuDoigt(oui) { if (tactile === oui && document.documentElement.classList.contains('tactile') === oui) return; tactile = oui; document.documentElement.classList.toggle('tactile', oui); }
+passerAuDoigt(tactile);
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') passerAuDoigt(true); }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && e.isTrusted && !matchMedia('(pointer: coarse)').matches) passerAuDoigt(false); }, true);
 cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect();
-  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY, dx: 0, dy: 0, tir: e.clientX > r.left + r.width / 2 });
-  cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect(), tir = e.clientX > r.left + r.width / 2;
+  for (const [k, d] of doigts) if (d.tir === tir) doigts.delete(k);      // un seul doigt par manette : le dernier posé
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY, dx: 0, dy: 0, tir });
+  try { cv.setPointerCapture(e.pointerId); } catch {}
 });
 cv.addEventListener('pointermove', e => {
-  const d = doigts.get(e.pointerId);
-  if (d) { d.dx = (e.clientX - d.x) / 45; d.dy = (e.clientY - d.y) / 45; }
+  const d = doigts.get(e.pointerId); if (!d) return;
+  let dx = (e.clientX - d.x) / RAYON_DOIGT, dy = (e.clientY - d.y) / RAYON_DOIGT; const n = Math.hypot(dx, dy);
+  if (n > 1) { dx /= n; dy /= n; d.x = e.clientX - dx * RAYON_DOIGT; d.y = e.clientY - dy * RAYON_DOIGT; }      // la manette suit le pouce : changer de sens est immédiat
+  const mort = Math.hypot(dx, dy) < .16; d.dx = mort ? 0 : dx; d.dy = mort ? 0 : dy;
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => doigts.delete(e.pointerId));
+for (const n of ['contextmenu', 'dblclick']) addEventListener(n, e => { if (tactile) e.preventDefault(); });
+document.addEventListener('gesturestart', e => e.preventDefault());      // pas de zoom à deux pouces sur iPhone
+function sensDoigt(tir) { for (const d of doigts.values()) if (d.tir === tir && Math.hypot(d.dx, d.dy) > .3) return Math.abs(d.dx) > Math.abs(d.dy) ? [Math.sign(d.dx), 0] : [0, Math.sign(d.dy)]; return null; }      // la grande direction du pouce, comme une touche
+function dessinDoigt(p, X, Y, R, kx, ky, tir) {                 // l'anneau de bois, et le bouton de cire
+  const pt = (x, y, c) => { p.fillStyle = c; p.fillRect(X + x, Y + y, 1, 1); }, r = Math.round(R * .44), a = Math.round(kx * (R - r)), b = Math.round(ky * (R - r));
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+    const d = Math.hypot(x, y), k = Math.hypot(x - a, y - b), v = y - b; if (d > R + .3 && k > r + .3) continue;
+    if (k <= r + .3) { pt(x, y, k > r - 1.4 ? '#1a0e10' : v < -r * .35 ? '#fff2cc' : v > r * .42 ? '#cfa66d' : '#efd9a8'); continue; }
+    pt(x, y, d > R - 1.4 ? '#1a0e10' : d > R - 3.6 ? y < -R * .3 ? '#a8763f' : y > R * .4 ? '#5b3826' : '#7d5030' : d > R - 4.8 ? '#1a0e10' : 'rgba(26,14,16,.5)');
+  }
+  if (tir) ['...o...', '..oo...', '..ooo..', '.oojjo.', '.ojwjo.', '.ojwjo.', '..ooo..'].forEach((l, j) => [...l].forEach((c, i) => c !== '.' && pt(a + i - 3, b + j - 4, { o: '#ee6c20', j: '#ffd24a', w: '#fff9e2' }[c])));
+  else for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) for (let j = 0; j < 2; j++) for (let i = -j; i <= j; i++) pt(a + x * (4 - j) + (y ? i : 0), b + y * (4 - j) + (x ? i : 0), '#7d5030');
+}
+function monterManettes() {
+  for (const n of ['marche', 'tir']) { const t = document.createElement('canvas'); t.className = 'manette'; t.width = t.height = 63; t.hidden = true; t.setAttribute('aria-hidden', 'true'); document.body.append(t); manettes[n] = { t, cle: '' }; }
+  for (const i of [0, 1]) { const b = document.createElement('button'), t = document.createElement('canvas'); t.width = t.height = 24; b.className = 'cire-doigt'; b.hidden = true; b.append(t); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); utiliserCire(i); }); document.body.append(b); boutonsCire.push({ b, t, cle: '' }); }
+}
+function suivreDoigts() {                                       // à chaque image : les manettes sous les pouces, ou pâles à leur place
+  if (!manettes.tir) monterManettes();
+  const joue = tactile && etat === 'jeu' && !menuOuvert && !eteinte && !versus.actif, c = document.getElementById('cadre').getBoundingClientRect(), T = Math.round(RAYON_DOIGT * 2 * 1.4), haut = c.height > c.width;
+  for (const n of ['marche', 'tir']) {
+    const M = manettes[n], tir = n === 'tir', d = [...doigts.values()].find(d => d.tir === tir); if (M.t.hidden === joue) M.t.hidden = !joue; if (!joue) continue;
+    const x = d ? d.x : tir ? c.right - T * .66 : c.left + T * .66, y = d ? d.y : c.bottom - (haut ? T * 1.35 : T * .72), kx = d ? d.dx : 0, ky = d ? d.dy : 0, cle = Math.round(kx * 12) + ',' + Math.round(ky * 12);
+    M.t.style.width = T + 'px'; M.t.style.transform = `translate(${Math.round(x - T / 2)}px,${Math.round(y - T / 2)}px)`; M.t.style.opacity = d ? .85 : .4;
+    if (M.cle !== cle) { M.cle = cle; const p = M.t.getContext('2d'); p.clearRect(0, 0, 63, 63); dessinDoigt(p, 31, 31, 22, kx * 1.25, ky * 1.25, tir); }
+  }
+  boutonsCire.forEach((B, i) => {                              // une cire en poche : un gros bouton au-dessus du pouce droit
+    const n = joue && manoir.actif && !manoir.repos ? manoir.poche[i] : ''; B.b.hidden = !n; if (!n) { B.cle = ''; return; }
+    B.b.style.right = Math.round(innerWidth - c.right + 12 + (manoir.poche.length - 1 - i) * 62) + 'px'; B.b.style.bottom = Math.round(innerHeight - c.bottom + (haut ? T * 2.15 : T * 1.4)) + 'px'; if (B.cle === n) return; B.cle = n; B.b.setAttribute('aria-label', 'Use ' + EFFETS_CIRE[n][0]);
+    const p = B.t.getContext('2d'); p.clearRect(0, 0, 24, 24); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.min(x, y, 23 - x, 23 - y); if (q === 0 && (x < 1 || x > 22) && (y < 1 || y > 22)) continue; p.fillStyle = q < 2 ? '#1a0e10' : q < 4 ? y < 4 ? '#a8763f' : '#7d5030' : '#24101a'; p.fillRect(x, y, 1, 1); }
+    const im = IMAGES_CIRE[n], X = Math.round(12 - im[0].length / 2), Y = Math.round(12 - im.length / 2); im.forEach((l, j) => [...l].forEach((k, x) => { if (k !== '.') { p.fillStyle = `rgb(${[...COULEURS[k]].slice(0, 3).join()})`; p.fillRect(X + x, Y + j, 1, 1); } }));
+  });
+}
+function commandesAuDoigt(p, pas, bas, dx, dy) { dessinDoigt(p, 37, 23, 21, pas < 4 && bas ? dx : 0, pas < 4 && bas ? dy : 0, false); dessinDoigt(p, 201, 23, 21, pas > 3 && bas ? dx : 0, pas > 3 && bas ? dy : 0, true); }
+let pleinDoigt = false;
+function pleinAuDoigt() { if (!tactile || pleinDoigt) return; pleinDoigt = true; if (!document.fullscreenElement) pleinEcran(); }      // sur téléphone, PLAY cache la barre du navigateur, une seule fois
 function ecoleMusique() {
 /* ---------- L'ORCHESTRE : tous les instruments sont calculés ici, sans aucun fichier ----------
    Un morceau = des accords, et des couches. Une couche = [instrument, genre, contenu, réglages].
@@ -5578,20 +5636,20 @@ function peindreCommandes(p, t) {
     if (mot.length > 4) mot.split(' ').forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') { pt(x + 5 + i * 2 - 1, y + o + 4 + j * 2, 2, 2, appui ? 'w' : 'b'); } }));
     else poserGrand(p, mot, x + Math.round(l - largeGrand(mot, 1, 2)) / 2, y + o + 3, 1, appui ? 'wwaaa' : 'aabbb', '#', 2);
   };
-  [[21, 1], [1, 22], [21, 22], [41, 22]].forEach(([x, y], i) => { touche(x + 6, y, 19, TOUCHES_VUES[i], pas === i && bas); touche(x + 170, y, 19, FLECHES[i], pas === i + 4 && bas); });
+  if (tactile) commandesAuDoigt(p, pas, bas, dx, dy); else [[21, 1], [1, 22], [21, 22], [41, 22]].forEach(([x, y], i) => { touche(x + 6, y, 19, TOUCHES_VUES[i], pas === i && bas); touche(x + 170, y, 19, FLECHES[i], pas === i + 4 && bas); });
   for (const [m, c] of [['MOVE', 36.5], ['SHOOT', 200.5]]) poserGrand(p, m, Math.round(c - largeGrand(m, 1, 2) / 2), 47, 1, 'aabbb', '#', 2);
   const pousse = pas < 4 ? Math.sin(Math.min(1, u / .7) * Math.PI) * 9 : 0, X = 118 + dx * pousse, Y = 46 + dy * pousse * .6, tir = pas > 3;
   if (tir && pas === 4) pinceau(p, 0, 0, 1)(GOUTTE_DEMO, 114, Math.round(14 - u * 26));
   dessinerPerso(pinceau(p, 0, 0, 1), { perso: 0, x: Math.round(X), y: Math.round(Y), cire: reserve(PERSOS[0]), vx: 0, pas: pas < 4 && bas ? t * 10 : 0, regard: sens, cadence: 1, attente: tir && u < .18 ? 1 : 0, rallume: 1 }, t, false);
   if (tir && pas !== 4) pinceau(p, 0, 0, 1)(GOUTTE_DEMO, Math.round(114 + dx * (14 + u * 30)), Math.round(30 + dy * (10 + u * 30)));
-  touche(12, 70, 42, 'ESC', false); poserCire(p, 'PAUSE', 60, 78, 1); touche(128, 70, 19, 'F', false); poserCire(p, 'FULL SCREEN', 153, 78, 1);
+  if (!tactile) touche(12, 70, 42, 'ESC', false); if (!tactile) { poserCire(p, 'PAUSE', 60, 78, 1); touche(128, 70, 19, 'F', false); poserCire(p, 'FULL SCREEN', 153, 78, 1); }
 }
 const toileCommandes = document.createElement('canvas');
 function construireCommandes(connu) {
   toileCommandes.width = 472; toileCommandes.height = 184; toileCommandes.getContext('2d').setTransform(2, 0, 0, 2, 0, 0); toileCommandes.style.width = 236 * 100 / COTE + 'cqmin';
-  const zone = document.getElementById('aide'), dire = m => { const s = document.createElement('div'); reglerTexte(s, m); return s; };
+  const zone = document.getElementById('aide'), dire = m => { const s = document.createElement('div'); reglerTexte(s, m); return s; }, pour = (c, s) => { s.className += ' ' + c; return s; };
   toileCommandes.setAttribute('role', 'img'); toileCommandes.setAttribute('aria-label', TOUCHES_VUES.join(' ') + ': move. Arrows: shoot. Esc: pause. F: full screen.');
-  zone.replaceChildren(toileCommandes, ...(connu ? [] : [dire('Z Q S D on a French keyboard.')]), ...(matchMedia('(any-pointer: coarse)').matches ? [dire('Phone: drag on the left to move, on the right to shoot.')] : []), dire('Every shot melts you. Walk over puddles to grow back. The smaller you are, the faster you run. Out of wax, your shots are slow and weak.'));
+  zone.replaceChildren(toileCommandes, ...(connu ? [] : [pour('au-clavier', dire('Z Q S D on a French keyboard.'))]), pour('au-doigt', dire('Slide your left thumb to move, your right thumb to shoot. Tap a wax to use it.')), dire('Every shot melts you. Walk over puddles to grow back. The smaller you are, the faster you run. Out of wax, your shots are slow and weak.'));
 }
 construireCommandes(false);
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(c => {      // les lettres du clavier du joueur : ZQSD en France
@@ -5655,7 +5713,7 @@ function testerMonstre(i) {                                     // la salle vide
   recommencer(); for (const o of [eteignoir, essaim, noirs, araignee, pondeuse]) o.retour = 1;
 }
 const MENUS = {
-  titre: { choix: [['PLAY', () => lancerIntro()]] },
+  titre: { choix: [['PLAY', () => { pleinAuDoigt(); lancerIntro(); }]] },
   accueil: { choix: [['NEW RUN', nouvellePartie], ['CANDLES', () => ouvrirMenu('perso')], ['ACHIEVEMENTS', () => ouvrirMenu('succes')], ['BESTIARY', () => ouvrirMenu('bestiaire')], ['OBJECTS', () => ouvrirMenu('objets')], ['OPTIONS', () => ouvrirMenu('options')], ['TEST MONSTERS', () => ouvrirMenu('monstres')], ['EXPLORE MANOR', lancerBalade]] },
   monstres: { titre: 'TEST MONSTERS', choix: [['BACK', () => retourMenu()]] },      // rempli par rangerTests
   disques: { titre: 'MUSIC', choix: [...[0, 1, 2, 3, 4].map(k => [['THE STORY', 'SPECIAL PLACES', 'THE ROOMS', 'BOSSES 1', 'BOSSES 2'][k], () => ouvrirDisques(k)]), ['BACK', () => retourMenu()]] },
@@ -9744,7 +9802,7 @@ function jouerIntro(dt, t) {
     if (s) {
       const lignes = lignesIntro(s.texte), y0 = b.y1 + 5 + (lignes.length < 3 ? 3 : 0); let reste = Math.floor((u - .3) * 26);
       lignes.forEach((m, i) => { if (reste > 0) ecrireIntro(m.slice(0, reste), Math.round((L - largeurIntro(m)) / 2), y0 + i * 9, Math.min(1, (s.duree - u) * 3)); reste -= m.length; });
-      if (intro.n > 0 || u > 1.2) ecrireIntro('SPACE - SKIP', L - 8 - largeurIntro('SPACE - SKIP'), 4, .45);
+      if (intro.n > 0 || u > 1.2) { const saut = tactile ? 'TAP - SKIP' : 'SPACE - SKIP'; ecrireIntro(saut, L - 8 - largeurIntro(saut), 4, .45); }
     }
   } finally { [L, S, px] = grand; }
   for (let y = 0; y < S; y++) for (let x = 0; x < L; x++) { const i = ((y >> 1) * l + (x >> 1)) * 4, k = (y * L + x) * 4; px[k] = intro.tampon[i]; px[k + 1] = intro.tampon[i + 1]; px[k + 2] = intro.tampon[i + 2]; px[k + 3] = 255; }
@@ -11029,7 +11087,7 @@ function dessinerTrouvailles() { motFoyer(); motFrigo(); motConcert();
   (m.gains || []).forEach((g, i, l) => poserMot('+' + g.n + ' ' + g.quoi, meche.x - dec.x, Math.round(meche.y - 48 - g.temps * 12 - (l.length - 1 - i) * 9) - dec.y));
   const c = (m.cartes || [])[0]; if (!c) return;
   const e = EFFETS_CIRE[c.type], im = c.type === 'niveau' && NIVEAUX[c.cle] ? NIVEAUX[c.cle].image : c.type === 'niveau' && c.cle === 'concert' ? IMAGE_CONCERT : c.type === 'niveau' && (c.cle === 'bain' || c.cle === 'thermes') ? IMAGE_BAIN : c.type === 'niveau' && (c.cle === 'atelier' || c.cle === 'scierie') ? IMAGE_ATELIER : c.type === 'enigme' ? IMAGES_ENIGME[c.cle] : c.type === 'noir' ? IMAGE_NOIR : c.type === 'tresor' ? IMAGES_TRESOR[c.cle].grand : c.type === 'defi' ? IMAGES_DEFI[c.cle] || IMAGES_DEFI_SALON[c.cle] : c.type === 'niveau' ? IMAGES_NIVEAU[c.cle] : c.type === 'cle' ? CLES_CARTE[c.cle] : IMAGES_CARTE[c.type], col = c.type === 'cle' && COULEURS_CLE[c.cle][0];
-  const mots = c.type === 'enigme' ? CARTES_ENIGME[c.cle] : c.type === 'noir' ? CARTES_NOIR[c.cle] : c.type === 'defi' ? CARTES_DEFI[c.cle] : c.type === 'niveau' ? effetNiveau(c.cle) : e ? [e[0], e[1], 'PRESS ' + TOUCHES_CIRE[Math.max(0, m.poche.indexOf(c.type))] + ' TO USE: ' + dureeCire() + ' SECONDS'] : c.type === 'cle' ? [col + ' KEY', 'OPENS THE ' + col + ' LOCK', 'TAKE IT TO THE CLOCK ROOM DOOR'] : c.type === 'repos' ? ['SAFE ROOM', 'THE FIRE GIVES BACK ' + GAIN_REPOS * (aTresor('bouillotte') ? 2 : 1) + ' WAX', 'IT ONLY WORKS ONCE'] : c.type === 'tresor' ? [TRESORS[c.cle][0], TRESORS[c.cle][1], 'IT IS YOURS UNTIL THE END OF THE RUN'] : ['SCRAP', 'OLD METAL FROM THE MANOR', 'SOMEONE DOWN HERE WILL TRADE FOR IT'];
+  const mots = c.type === 'enigme' ? CARTES_ENIGME[c.cle] : c.type === 'noir' ? CARTES_NOIR[c.cle] : c.type === 'defi' ? CARTES_DEFI[c.cle] : c.type === 'niveau' ? effetNiveau(c.cle) : e ? [e[0], e[1], (tactile ? 'TAP IT' : 'PRESS ' + TOUCHES_CIRE[Math.max(0, m.poche.indexOf(c.type))]) + ' TO USE: ' + dureeCire() + ' SECONDS'] : c.type === 'cle' ? [col + ' KEY', 'OPENS THE ' + col + ' LOCK', 'TAKE IT TO THE CLOCK ROOM DOOR'] : c.type === 'repos' ? ['SAFE ROOM', 'THE FIRE GIVES BACK ' + GAIN_REPOS * (aTresor('bouillotte') ? 2 : 1) + ' WAX', 'IT ONLY WORKS ONCE'] : c.type === 'tresor' ? [TRESORS[c.cle][0], TRESORS[c.cle][1], 'IT IS YOURS UNTIL THE END OF THE RUN'] : ['SCRAP', 'OLD METAL FROM THE MANOR', 'SOMEONE DOWN HERE WILL TRADE FOR IT'];
   carteBas(im, mots, 60 * (1 - Math.min(1, c.temps / .2)) ** 2);
 }
 /* Les passages secrets : un mur fendu cache un recoin et son coffre. Fermé, tout est un vrai mur : ni la petite carte ni personne n'en sait rien. */
@@ -11831,7 +11889,7 @@ function dessinerHudManoir(t) {
   if (m.task === 'courrier' && m.phase === 'task') { const n = plis.filter(l => l.vie > 0 && l.etape === 'sol').length; for (let i = 0; i < PLIS_AU_SOL; i++) sprite(i < n ? n > 4 ? ['fff', 'fdf', 'ddd'] : ['aaa', 'bcb', 'bbb'] : ['###', '#n#', '###'], Math.round(VL / 2) - 17 + i * 5, 14); }
   const bas = 28; for (let i = 0; i < 2; i++) {                 // les deux poches à cire, avec leur touche
     const x = 6 + i * 19; const n = m.poche[i]; sprite(POCHE, x, bas, n ? 1 : .8);
-    if (n) sprite(IMAGES_CIRE[n], x + 2, bas + 1); poserMot(TOUCHES_CIRE[i], x + 9, bas + 15, 1, n ? 1 : .5);
+    if (n) sprite(IMAGES_CIRE[n], x + 2, bas + 1); if (!tactile) poserMot(TOUCHES_CIRE[i], x + 9, bas + 15, 1, n ? 1 : .5);
   }
   sprite(IMAGE_SCRAP[0], 46, bas + 1); poserMot(String(m.scrap), 66, bas + 3);
   m.main.forEach((c, i) => sprite(IMAGES_CLE[c], 6, bas + 25 + i * 13));
@@ -12015,7 +12073,7 @@ function animerGlaconDefi(d, dt) {
   if (o.etat === 'casse') { if ((o.attend -= dt) > 0) return false; Object.assign(o, d.retour, { etat: 'sol', masse: 1 }); son.frigoGivre(o); eclatsGlace(o.x, o.y, 14, 12); return false; }
   if (o.etat === 'givre') { o.x += (d.place.x - o.x) * Math.min(1, dt * 9); o.y += (d.place.y + 3 - o.y) * Math.min(1, dt * 9); o.masse = Math.min(1, o.masse + dt / T_REGELE); if (Math.random() < dt * 16) gouttes.push({ x: o.x + Math.random() * 26 - 13, y: o.y, z: 2, vx: 0, vy: 0, vz: 20, confetti: 'wG'[Math.random() * 2 | 0] }); if (o.masse >= 1) { o.etat = 'sol'; son.tinte(o); etincellesDefi(o, 'wGH', 10); } return false; }
   if (o.etat === 'sol') { if (Math.hypot(o.x - meche.x, o.y - meche.y) < 30) { attacher(d, o); son.glissade(o); } return false; }
-  tirerDerriere(d, dt); const froid = zoneDe(o) === 'froid', tire = Object.keys(TIRER).some(k => appuyees.has(k));
+  tirerDerriere(d, dt); const froid = zoneDe(o) === 'froid', tire = Object.keys(TIRER).some(k => appuyees.has(k)) || !!sensDoigt(true);
   if (!froid) { o.masse -= o.perte * dt * (eveilles() ? .4 : 1) * (tire ? 1.7 : 1); if (Math.random() < dt * 9) gouttes.push({ x: o.x + Math.random() * 18 - 9, y: o.y + 1, z: 6, vx: 0, vy: 0, vz: 6, confetti: 'GH'[Math.random() * 2 | 0] }); }
   const g = d.givres.find(g => !g.use && Math.hypot(g.x - o.x, (g.y - o.y) * 1.4) < 21 || !g.use && Math.hypot(g.x - meche.x, (g.y - meche.y) * 1.4) < 15); if (g) { g.use = true; d.place = g; d.retour = { x: g.x, y: g.y + 3 }; d.suit = null; o.etat = 'givre'; son.frigoGivre(o); return false; }
   if (o.masse <= 0) { d.suit = null; o.etat = 'casse'; o.attend = 1.2; son.verre(o); eclatsGlace(o.x, o.y, 18, 12); annoncer('IT MELTED: A NEW ONE IS READY', 1.6); return false; }
@@ -12659,7 +12717,7 @@ creerBete('fauteuil', {
     } else if (m.etape === 'calin') {
       retenir(m.x, murPiece(m, m.x, m.y + 5) ? m.y : m.y + 5); const q = touchesTenues(); if (q && q !== m.touches) { m.serre++; m.touches = q; eclatsB(m.x, m.y, 20, 3, 'lv', 40); } else if (!q) m.touches = '';
       const k = Math.floor((m.temps + .35) / .6); if (k > m.prises) { m.prises = k; protege = 0; const mort = mordre(4, m.x < cam.x + VL / 2 ? 1 : -1, 0); eclatsB(m.x, m.y, 14, 8, 'aab', 70); if (mort) return; }
-      if (m.serre >= SECOUSSES || m.temps > 1.9) { const cote = [...appuyees].map(z => BOUGER[z]).find(Boolean) || [0, 1]; meche.prise = 0; meche.vx = cote[0] * 260; meche.vy = cote[1] * 260; protege = Math.max(protege, .9); m.ressorts = m.serre >= SECOUSSES; reposerB(m, m.ressorts ? 1.9 : 1.2); BETE.fauteuil.sonne(m); }
+      if (m.serre >= SECOUSSES || m.temps > 1.9) { const cote = [...appuyees].map(z => BOUGER[z]).find(Boolean) || sensDoigt(false) || [0, 1]; meche.prise = 0; meche.vx = cote[0] * 260; meche.vy = cote[1] * 260; protege = Math.max(protege, .9); m.ressorts = m.serre >= SECOUSSES; reposerB(m, m.ressorts ? 1.9 : 1.2); BETE.fauteuil.sonne(m); }
     }
   },
   finir: m => { if (m.etape === 'calin') meche.prise = 0; },
@@ -15490,7 +15548,7 @@ creerBete('eteignoir', {
   animer(m, dt, c) {
     if (m.etape === 'cherche') { m.h += (74 - m.h) * Math.min(1, dt * 8); if (m.temps < m.duree - .34) { const x = meche.x + meche.vx * .14 - m.X, y = meche.y + meche.vy * .14 - m.Y, n = Math.hypot(x, y) || 1, v = Math.min(n, 235 * dt); m.X += x / n * v; m.Y += y / n * v; if (murPiece(m, m.X, m.Y)) { m.X = meche.x; m.Y = meche.y; } } if (m.temps > m.duree) passerB(m, 'tombe', .13); return; }
     if (m.etape === 'tombe') { m.h = 74 * (1 - m.temps / m.duree); if (m.temps < m.duree) return; m.h = 0; secousse = Math.max(secousse, .16); bruitFer({ x: m.X, y: m.Y }, .9, .6, .7); poussiere(m.X, m.Y, 8); if (Math.hypot(meche.x - m.X, (meche.y - m.Y) * 1.2) < 19 && !enVoyage() && nuB()) { if (mordre(5, 0, .1)) return; m.pris = 1.9; m.tic = .5; meche.nuit = 1; if (manoir.plus && !manoir.plus.clocheVue) { manoir.plus.clocheVue = true; annoncer('CAUGHT! MOVE TO BREAK FREE', 1.2); } passerB(m, 'couvre'); return; } passerB(m, 'leve', .42); return; }
-    if (m.etape === 'couvre') { retenir(m.X, m.Y); meche.nuit = 1; const bouge = [...appuyees].filter(k => BOUGER[k]).join(); m.pris -= dt * .7; if (bouge && bouge !== m.avantT) { m.pris -= .24; m.jx = 2; bruitFer(m, 1.6, .1, .2); } m.avantT = bouge; m.jx = (m.jx || 0) * -.8; if ((m.tic -= dt) < 0) { m.tic = .55; protege = 0; if (mordre(3, 0, 0)) return; } if (m.pris <= 0) { protege = Math.max(protege, .7); passerB(m, 'leve', .42); } return; }
+    if (m.etape === 'couvre') { retenir(m.X, m.Y); meche.nuit = 1; const bouge = [...appuyees].filter(k => BOUGER[k]).join() + (sensDoigt(false) || ''); m.pris -= dt * .7; if (bouge && bouge !== m.avantT) { m.pris -= .24; m.jx = 2; bruitFer(m, 1.6, .1, .2); } m.avantT = bouge; m.jx = (m.jx || 0) * -.8; if ((m.tic -= dt) < 0) { m.tic = .55; protege = 0; if (mordre(3, 0, 0)) return; } if (m.pris <= 0) { protege = Math.max(protege, .7); passerB(m, 'leve', .42); } return; }
     if (m.etape === 'leve') { m.h = 74 * Math.min(1, m.temps / m.duree); if (m.temps > m.duree) { if (--m.coups > 0) passerB(m, 'cherche', basB(m) ? .9 : 1.1); else reposerB(m, 2.7); } }
   },
   danger(m) { if (m.etape === 'cherche' || m.etape === 'tombe') { const f = m.etape === 'tombe' || m.temps > m.duree - .34; ombre(Math.round(m.X), Math.round(m.Y), 14); rondSol(m, m.X, m.Y, 20, f); } },
@@ -19231,15 +19289,15 @@ function dessinerChoixObjets() {
 }
 
 /* ---------- Le carnet des objets, dans le menu : ceux qu'on a déjà trouvés un jour, et ceux de la partie en cours ---------- */
-const ORDRE_CARNET = Object.keys(TRESORS), COL_CARNET = 16, CASE_C = 27, carnet = { choisi: 0, vus: new Set() }; try { for (const n of JSON.parse(localStorage.getItem('melting-objets') || '[]')) if (TRESORS[n]) carnet.vus.add(n); } catch {}
+const ORDRE_CARNET = Object.keys(TRESORS), CASE_C = 27, carnet = { choisi: 0, vus: new Set() }; let COL_CARNET = 16; try { for (const n of JSON.parse(localStorage.getItem('melting-objets') || '[]')) if (TRESORS[n]) carnet.vus.add(n); } catch {}
 function noterObjet(n) { if (carnet.vus.has(n)) return; carnet.vus.add(n); try { localStorage.setItem('melting-objets', JSON.stringify([...carnet.vus])); } catch {} }
 const toileCarnet = document.querySelector('#objets canvas');
 function dessinerCarnet() {
-  if (!toileCarnet) return; const l = ORDRE_CARNET, R = Math.ceil(l.length / COL_CARNET), W = COL_CARNET * CASE_C + 4, H = R * CASE_C + 48; if (toileCarnet.width !== W) { toileCarnet.width = W; toileCarnet.height = H; } const c = toileCarnet.getContext('2d'); c.clearRect(0, 0, W, H); const P = pinceau(c, 0, 0, 1), miens = manoir.actif && manoir.tresors || [];
+  if (!toileCarnet) return; const debout = innerHeight > innerWidth; COL_CARNET = debout ? 8 : 16; const l = ORDRE_CARNET, R = Math.ceil(l.length / COL_CARNET), W = COL_CARNET * CASE_C + 4, H = R * CASE_C + (debout ? 81 : 48); if (toileCarnet.width !== W) { toileCarnet.width = W; toileCarnet.height = H; } const c = toileCarnet.getContext('2d'); c.clearRect(0, 0, W, H); const P = pinceau(c, 0, 0, 1), miens = manoir.actif && manoir.tresors || [];
   l.forEach((n, i) => { const x = 2 + i % COL_CARNET * CASE_C, y = 2 + Math.floor(i / COL_CARNET) * CASE_C, su = carnet.vus.has(n), im = IMAGES_TRESOR[n].im; c.fillStyle = '#12080a'; c.fillRect(x, y, CASE_C - 2, CASE_C - 2); c.fillStyle = i === carnet.choisi ? '#a8763f' : miens.includes(n) ? '#6a4a1a' : '#2a1216'; c.fillRect(x + 1, y + 1, CASE_C - 4, CASE_C - 4); if (miens.includes(n)) { c.fillStyle = '#ffd24a'; c.fillRect(x + 1, y + 1, CASE_C - 4, 1); c.fillRect(x + 1, y + CASE_C - 4, CASE_C - 4, 1); c.fillRect(x + 1, y + 1, 1, CASE_C - 4); c.fillRect(x + CASE_C - 4, y + 1, 1, CASE_C - 4); } P(su ? im : im.map(r => r.replace(/[^.]/g, 'n')), x, y); });
-  const n = l[carnet.choisi], su = carnet.vus.has(n), T = su ? TRESORS[n] : ['? ? ?', 'YOU HAVE NOT FOUND THIS ONE YET'], y = R * CASE_C + 8; poserCire(c, T[0], Math.round((W - largeGrand(T[0])) / 2), y, 2); poserCire(c, T[1], Math.round((W - largeMot(T[1])) / 2), y + 18, 1); const s = miens.includes(n) ? 'YOU HAVE IT RIGHT NOW' : carnet.vus.size + ' OF ' + l.length + ' FOUND'; poserCire(c, s, Math.round((W - largeMot(s)) / 2), y + 29, 1);
+  const n = l[carnet.choisi], su = carnet.vus.has(n), T = su ? TRESORS[n] : ['? ? ?', 'YOU HAVE NOT FOUND THIS ONE YET'], y = R * CASE_C + 8; poserCire(c, T[0], Math.round((W - largeGrand(T[0])) / 2), y, 2); const lignes = ['']; for (const mot of T[1].split(' ')) { const k = lignes.length - 1, essai = lignes[k] ? lignes[k] + ' ' + mot : mot; if (lignes[k] && largeMot(essai) > W - 4) lignes.push(mot); else lignes[k] = essai; } lignes.forEach((q, i) => poserCire(c, q, Math.round((W - largeMot(q)) / 2), y + 18 + i * 11, 1)); const s = miens.includes(n) ? 'YOU HAVE IT RIGHT NOW' : carnet.vus.size + ' OF ' + l.length + ' FOUND'; poserCire(c, s, Math.round((W - largeMot(s)) / 2), y + 18 + lignes.length * 11, 1);
 }
-if (toileCarnet) { const sous = e => { const r = toileCarnet.getBoundingClientRect(), x = Math.floor(((e.clientX - r.left) / r.width * toileCarnet.width - 2) / CASE_C), y = Math.floor(((e.clientY - r.top) / r.height * toileCarnet.height - 2) / CASE_C), i = y * COL_CARNET + x; if (x >= 0 && x < COL_CARNET && y >= 0 && i >= 0 && i < ORDRE_CARNET.length && i !== carnet.choisi) { carnet.choisi = i; dessinerCarnet(); } }; toileCarnet.addEventListener('pointermove', sous); toileCarnet.addEventListener('pointerdown', sous);
+if (toileCarnet) { addEventListener('resize', () => { if (menuOuvert === 'objets') dessinerCarnet(); }); const sous = e => { const r = toileCarnet.getBoundingClientRect(), x = Math.floor(((e.clientX - r.left) / r.width * toileCarnet.width - 2) / CASE_C), y = Math.floor(((e.clientY - r.top) / r.height * toileCarnet.height - 2) / CASE_C), i = y * COL_CARNET + x; if (x >= 0 && x < COL_CARNET && y >= 0 && i >= 0 && i < ORDRE_CARNET.length && i !== carnet.choisi) { carnet.choisi = i; dessinerCarnet(); } }; toileCarnet.addEventListener('pointermove', sous); toileCarnet.addEventListener('pointerdown', sous);
   addEventListener('keydown', e => { if (menuOuvert !== 'objets') return; const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COL_CARNET, ArrowDown: COL_CARNET }[e.code]; if (!d) return; e.preventDefault(); carnet.choisi = Math.max(0, Math.min(ORDRE_CARNET.length - 1, carnet.choisi + d)); dessinerCarnet(); }); }
 /* ---------- LA SUITE DE LA MAISON : dans quel ordre on passe d'une pièce à l'autre. Une pièce pas encore construite est sautée ---------- */
 const CHEMIN = ['scierie', 'boutique', 'buanderie', 'tambour', 'galerie', 'ancetre', 'boutique', 'foudre', 'escalier1', 'bain', 'thermes', 'fils', 'dino', 'boutique', 'fille', 'maisonnette', 'bebe', 'nounours', 'boutique', 'jeux', 'babyfoot', 'placard', 'aspirateur', 'boutique', 'glace', 'escalier2', 'parents', 'lit', 'dressing', 'armoire', 'boutique', 'grenier', 'malle', 'biblio', 'grimoire', 'secrete', 'boutique', 'tornade', 'escalier3', 'toit'];      // le rat revient toutes les deux pièces
@@ -20228,7 +20286,7 @@ function boucle(ms) {
   requestAnimationFrame(boucle);
   if (ms - avant < 15) return;          // 60 images par seconde suffisent, même sur un écran plus rapide
   const dt = Math.min(.05, (ms - avant) / 1000), reel = Math.min(1, (ms - avant) / 1000); avant = ms;
-  peindreSouris(ms / 1000);
+  peindreSouris(ms / 1000); suivreDoigts();
   if (etat === 'intro') { viderFine(); return jouerIntro(dt, ms / 1000); }
   if (menuOuvert) dessinerBoutons(dt, ms / 1000);
   if (menuOuvert === 'son') dessinerReglages(ms / 1000);
