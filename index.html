@@ -7034,7 +7034,7 @@ function dessinerFichePoele(t) {                                // elle empile t
 }
 /* ---------- Le Rouleau à pâtisserie (rolo) : il se met en face de toi, puis traverse la pièce tout droit en laissant un ruban de pâte. La pâte ralentit la bougie.
    S'il lui passe dessus, il l'aplatit : elle ne tire plus, mais elle file. Quand il roule, rien ne l'abîme. S'il fonce dans un ancien ruban, il s'englue : c'est là qu'il souffre le plus. ---------- */
-const VIE_ROLO = 24, DEGATS_ROLO = 9, DEGATS_ROLO_TOUCHE = 5, V_CALE = 82, V_ROLO = 285, T_VISE_ROLO = .85, T_FIXE_ROLO = .5, T_COGNE_ROLO = .8, T_ENGLUE = 2.6, PORTEE_ROLO = 250, DEMI_PATE = 17, MAX_PATES = 5, T_PATE = 17, FREIN_PATE = .5, T_PLAT = 2, R_ROLO = 9.5, TOUR_ROLO = 2 * Math.PI * R_ROLO;
+const VIE_ROLO = 20, DEGATS_ROLO = 9, DEGATS_ROLO_TOUCHE = 5, V_CALE = 82, V_ROLO = 285, T_VISE_ROLO = .85, T_FIXE_ROLO = .5, T_COGNE_ROLO = .8, T_ENGLUE = 2.6, PORTEE_ROLO = 250, DEMI_PATE = 17, MAX_PATES = 5, T_PATE = 17, FREIN_PATE = .5, T_PLAT = 2, R_ROLO = 9.5, TOUR_ROLO = 2 * Math.PI * R_ROLO;
 const nouveauRolo = actif => ({ rolo: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, cx: 0, cy: 1, tour: 0, long: 0, ruban: null, sauf: [], dans: null, bloque: 0, mort: 0, sens: 1 });
 const rolo = nouveauRolo(false), pates = [];
 const dansRuban = (p, x, y, m = 0) => { const dx = x - p.x, dy = y - p.y, le = dx * p.cx + dy * p.cy; return le > -DEMI_PATE + 6 - m && le < p.le + m && Math.abs(dy * p.cx - dx * p.cy) < DEMI_PATE + m; };
@@ -7152,7 +7152,7 @@ function dessinerFicheRolo(t) {                                 // il s'aligne, 
 }
 /* ---------- La Cocotte-minute (coco) : elle te suit en sautillant. Fermée, le métal encaisse presque tout, et chaque tir fait monter sa pression.
    Arrête-toi quand le cadran est à l'orange : elle soulève son couvercle, et là elle a très mal. Au rouge, elle explose et son couvercle part en frisbee. Si on la laisse, elle refroidit et se soigne. ---------- */
-const VIE_COCO = 30, DEGATS_COCO = 6, DEGATS_VAPEUR = 13, DEGATS_COUVERCLE = 8, P_ORANGE = .5, P_ROUGE = .85, GAIN_PRESSION = .1, T_CALME = .65, T_OUVRE = 2.3, T_BOUT = 1.15, T_FIXE_BOUT = .8, T_NU = 3.8, R_VAPEUR = 88, T_BOND_COCO = .42, V_COCO = 104, V_COUVERCLE = 215, FERME_COCO = .3, OUVERT_COCO = 2.5, NU_COCO = 1.5, SOIN_COCO = .9;
+const VIE_COCO = 24, DEGATS_COCO = 6, DEGATS_VAPEUR = 13, DEGATS_COUVERCLE = 8, P_ORANGE = .5, P_ROUGE = .85, GAIN_PRESSION = .1, T_CALME = .65, T_OUVRE = 2.3, T_BOUT = 1.15, T_FIXE_BOUT = .8, T_NU = 3.8, R_VAPEUR = 88, T_BOND_COCO = .42, V_COCO = 104, V_COUVERCLE = 215, FERME_COCO = .3, OUVERT_COCO = 2.5, NU_COCO = 1.5, SOIN_COCO = .9;
 const nouvelleCoco = actif => ({ coco: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, p: 0, calme: 9, leve: 0, siffle: 0, mort: 0, sens: 1 });
 const coco = nouvelleCoco(false), couvercle = { couv: true, vol: false, x: 0, y: 0, z: 12, cx: 0, cy: 1, temps: 0, rentre: false, touche: 0 }, vapeurs = [];
 const cocoOuverte = m => m.etape === 'ouvre' || m.etape === 'nu';
@@ -7271,7 +7271,7 @@ function dessinerFicheCoco(t) {                                 // la pression m
 }
 /* ---------- La Pile d'assiettes (vaiss) : un bol qui porte neuf assiettes. Elle les lance une par une ; contre un mur, elles laissent des éclats coupants.
    Tirée en plein vol ou sur la pile, une assiette casse proprement. Moins il en reste, plus elle est rapide. À la fin, le bol seul tourne comme une toupie et rebondit partout. ---------- */
-const NB_PLATS = 9, PV_PLAT = 2.5, PV_BOL = 10, VIE_VAISS = NB_PLATS * PV_PLAT + PV_BOL, DEGATS_VAISS = 5, DEGATS_SOUCOUPE = 7, DEGATS_ECLAT = 4, DEGATS_TOUPIE = 8, T_ECLATS = 12, R_ECLAT = 13, MAX_ECLATS = 9, T_VISE_BOL = .6, T_TOUPIE = 1.7, V_TOUPIE = 215, T_TOURNIS = 1.3;
+const NB_PLATS = 9, PV_PLAT = 2, PV_BOL = 8, VIE_VAISS = NB_PLATS * PV_PLAT + PV_BOL, DEGATS_VAISS = 5, DEGATS_SOUCOUPE = 7, DEGATS_ECLAT = 4, DEGATS_TOUPIE = 8, T_ECLATS = 12, R_ECLAT = 13, MAX_ECLATS = 9, T_VISE_BOL = .6, T_TOUPIE = 1.7, V_TOUPIE = 215, T_TOURNIS = 1.3;
 const nouvellePile = actif => ({ vaiss: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: .4, cx: 0, cy: 1, long: 0, tour: 0, mort: 0, sens: 1 });
 const vaiss = nouvellePile(false), soucoupes = [], eclatsPlat = [], TEINTES_PLAT = [['w', 'D'], ['b', 'd'], ['w', 'l'], ['a', 'o']];
 const nbPlats = m => Math.max(0, Math.ceil((m.vie - PV_BOL) / PV_PLAT - 1e-6)), hatePile = m => 1 - nbPlats(m) / NB_PLATS;      // 0 : pile entière, 1 : le bol seul
@@ -7367,7 +7367,7 @@ function dessinerFicheVaiss(t) {                                // elle lance, l
 }
 /* ---------- Le Bloc à couteaux (coutel) : il lance ses lames par rangées de trois, là où tu es. Plantées, elles barrent le passage et arrêtent tes tirs.
    Puis il les rappelle toutes d'un coup, tout droit vers lui. Plein, le bois encaisse ; vide, il a mal. Une lame plantée qu'on casse est perdue pour lui. ---------- */
-const NB_LAMES = 6, VIE_COUTEL = 23, VIE_LAME = 2.5, DEGATS_COUTEL = 6, DEGATS_LAME = 6, DEGATS_RETOUR = 7, T_SAIGNE = 3, SAIGNE = 1.3, V_LAME = 300, V_RETOUR_LAME = 340, ECART_LAME = 20, T_VISE_LAME = .8, T_FIXE_LAME = .58, T_PLANTE = 1.5, T_RAPPEL = .9, T_FIXE_RAPPEL = .55, PLEIN_COUTEL = .6, VIDE_COUTEL = 1.4;
+const NB_LAMES = 6, VIE_COUTEL = 20, VIE_LAME = 2.5, DEGATS_COUTEL = 6, DEGATS_LAME = 6, DEGATS_RETOUR = 7, T_SAIGNE = 3, SAIGNE = 1.3, V_LAME = 300, V_RETOUR_LAME = 340, ECART_LAME = 20, T_VISE_LAME = .8, T_FIXE_LAME = .58, T_PLANTE = 1.5, T_RAPPEL = .9, T_FIXE_RAPPEL = .55, PLEIN_COUTEL = .6, VIDE_COUTEL = 1.4;
 const nouveauBloc = actif => ({ coutel: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: .5, pas: 0, tot: NB_LAMES, cibles: [], mort: 0, sens: 1 });
 const coutel = nouveauBloc(false), lames = [];
 const lamesDedans = m => Math.max(0, m.tot - lames.length);
@@ -7485,7 +7485,7 @@ const sautiller = (m, T, haut) => { const q = m.pas % T / T; m.z = q < .6 ? Math
 function approcher(m, v, dt, dx, dy, n) { if (!venir(m, v, dt)) { m.x += dx / n * v * dt; m.y += dy / n * v * dt; borner(m); } }
 /* ---------- La Râpe à fromage (rape) : elle tourne autour de toi, puis glisse droit devant. Si elle t'attrape, elle te râpe : tes copeaux tombent au sol.
    Tu as cinq secondes pour les reprendre, et elle tourne autour pour t'en empêcher. Si elle rate, elle reste coincée. ---------- */
-const VIE_RAPE = 24, DEGATS_RAPE = 4, PRISE_RAPE = 28, NB_COPEAUX = 6, T_COPEAU = 5, V_RAPE = 290, T_VISE_RAPE = .8, T_FIXE_RAPE = .54, PORTEE_RAPE = 175, R_RONDE = 66, V_RONDE = 165, DEGATS_RONDE = 4, CALE_RAPE = 1.5;
+const VIE_RAPE = 20, DEGATS_RAPE = 4, PRISE_RAPE = 28, NB_COPEAUX = 6, T_COPEAU = 5, V_RAPE = 290, T_VISE_RAPE = .8, T_FIXE_RAPE = .54, PORTEE_RAPE = 175, R_RONDE = 66, V_RONDE = 165, DEGATS_RONDE = 4, CALE_RAPE = 1.5;
 const nouvelleRape = actif => ({ rape: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: 1, pas: 0, tour: 1, cx: 0, cy: 1, long: 0, fait: 0, ang: 0, X: 0, Y: 0, duree: 0, mort: 0, sens: 1 });
 const rape = nouvelleRape(false), copeaux = [];
 function raper(m, dx, dy) {                                     // la cire râpée n'est pas perdue : elle tombe en copeaux
@@ -7632,7 +7632,7 @@ function dessinerFicheToque(t) {                                // elle se cache
 }
 /* ---------- Le Mixeur (mixeur) : il t'aspire vers ses lames. Trois boutons sur le ventre, un par côté : tire depuis la gauche, le devant ou la droite pour appuyer dessus.
    Bleu : il ralentit. Jaune : il s'emballe. Rouge : il tombe en panne, et là il a mal. Les boutons changent de place. ---------- */
-const VIE_MIXEUR = 34, VERRE_MIXEUR = .4, FORCE_PANNE = 2, T_PANNE = 2.3, DEGATS_MIXEUR = 12, DEGATS_PULPE = 7, R_MIXE = 132, T_VISE_MIXE = .9, T_FIXE_MIXE = .58, T_MIXE = 3.3, T_VERROU_MIXEUR = .9, T_MELANGE = 3.8, T_REGLAGE = 5, TIRE_MIXE = [40, 72, 98], V_MIXEUR = [50, 82, 118], CADENCE_PULPE = [.9, .46, .24], BOUTONS_MIXEUR = ['H', 'j', 'd'];
+const VIE_MIXEUR = 26, VERRE_MIXEUR = .4, FORCE_PANNE = 2, T_PANNE = 2.3, DEGATS_MIXEUR = 12, DEGATS_PULPE = 7, R_MIXE = 132, T_VISE_MIXE = .9, T_FIXE_MIXE = .58, T_MIXE = 3.3, T_VERROU_MIXEUR = .9, T_MELANGE = 3.8, T_REGLAGE = 5, TIRE_MIXE = [40, 72, 98], V_MIXEUR = [50, 82, 118], CADENCE_PULPE = [.9, .46, .24], BOUTONS_MIXEUR = ['H', 'j', 'd'];
 const nouveauMixeur = actif => ({ mixeur: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: 1.4, pas: 0, ordre: [0, 2, 1], verrou: 0, melange: T_MELANGE, vitesse: 1, reglage: 0, pulpe: 0, spirale: 0, appui: 0, mort: 0, sens: 1 });
 const mixeur = nouveauMixeur(false), pulpes = [];
 function melangerBoutons(m) { const avant = m.ordre.indexOf(2); let k = 0; do m.ordre = melanger([0, 1, 2]); while (m.ordre.indexOf(2) === avant && k++ < 20); m.melange = T_MELANGE; }
@@ -7787,7 +7787,7 @@ function dessinerFicheBalance(t) {                              // pleine, puis 
 }
 /* ---------- Le Micro-ondes (microonde) : le sol devient son plateau et tourne avec toi dessus. À la fin du compte à rebours, « ding » : une vague de chaleur part de lui.
    Il faut être caché derrière un de ses plats surgelés, ou derrière un meuble. Ensuite sa porte reste ouverte : c'est là qu'il a mal. ---------- */
-const VIE_ONDES = 28, DEGATS_ONDES = 5, DEGATS_VAGUE = 14, DEGATS_ETINCELLE = 4, R_PLATEAU = 116, R_VAGUE = 172, V_VAGUE = 330, T_POSE_PLATS = .8, T_PLATEAU = 4.4, T_ALERTE_VAGUE = 2, T_FIXE_VAGUE = .9, T_PORTE = 2.4, TOUR_PLATEAU = .95, R_BARQUETTE = 14, FERME_ONDES = .55, OUVERT_ONDES = 1.5, NB_RAYONS = 240;
+const VIE_ONDES = 23, DEGATS_ONDES = 5, DEGATS_VAGUE = 14, DEGATS_ETINCELLE = 4, R_PLATEAU = 116, R_VAGUE = 172, V_VAGUE = 330, T_POSE_PLATS = .8, T_PLATEAU = 4.4, T_ALERTE_VAGUE = 2, T_FIXE_VAGUE = .9, T_PORTE = 2.4, TOUR_PLATEAU = .95, R_BARQUETTE = 14, FERME_ONDES = .55, OUVERT_ONDES = 1.5, NB_RAYONS = 240;
 const nouveauMicroonde = actif => ({ microonde: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: 1.4, pas: 0, tour: 1, angle: 0, inverse: false, jet: 0, bip: 0, vague: 0, touche: false, portee: null, mort: 0, sens: 1 });
 const microonde = nouveauMicroonde(false), barquettes = [], etincellesMO = [];
 function poserBarquettes(m) {                                   // deux plats, à peu près l'un en face de l'autre
@@ -7892,7 +7892,7 @@ function dessinerFicheMicroonde(t) {                            // le compte à 
 }
 /* ---------- Le Cafard (cafard) : il a peur de ta lumière. Tu le regardes, il file se cacher ; tu lui tournes le dos, il revient sans bruit et te saute dessus.
    Quand il saute à côté, il retombe sur le dos, les pattes en l'air : c'est là qu'il faut tirer. ---------- */
-const VIE_CAFARD = 20, DEGATS_CAFARD = 8, V_FUITE = 178, V_RAMPE_CAFARD = 128, V_BOND_CAFARD = 340, T_VISE_CAFARD = .62, T_FIXE_CAFARD = .4, PORTEE_CAFARD = 130, T_DOS = 2.1, DOS_CAFARD = 2, COS_REGARD = .45, REGARDS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
+const VIE_CAFARD = 17, DEGATS_CAFARD = 8, V_FUITE = 178, V_RAMPE_CAFARD = 128, V_BOND_CAFARD = 340, T_VISE_CAFARD = .62, T_FIXE_CAFARD = .4, PORTEE_CAFARD = 130, T_DOS = 2.1, DOS_CAFARD = 2, COS_REGARD = .45, REGARDS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
 const nouveauCafard = actif => ({ cafard: true, actif, x: 0, y: 0, z: 0, vz: 0, vie: 0, retour: 1, flash: 0, etape: 'tombe', temps: 0, attente: 1.6, pas: 0, ang: 1.57, cap: 0, choix: 0, vu: false, cx: 0, cy: 1, long: 0, fait: 0, duree: T_DOS, bruit: 0, mort: 0, sens: 1 });
 const cafard = nouveauCafard(false);
 const regardeVers = (m, dx, dy, n) => { const [a, b] = REGARDS[meche.regard] || [0, 1]; return n < 185 && (-dx * a - dy * b) / n > COS_REGARD; };      // vrai si la bougie regarde vers lui
@@ -11548,7 +11548,13 @@ const ZONES_CUISINE = {
   repos: { nom: 'SAFE ROOM', mur: ['#7d1722', '#5a2b1c'] }
 };
 const COULOIR_CUISINE = ['#b9ac93', '#2f8480'], enCuisine = () => manoir.niveau === 'cuisine' || enFrigo(), coffre = () => enSallePlus() ? nvPlus().coffre : enBain() ? 'trousse' : enAtelier() ? 'boite_fer' : enSalon() ? 'coffret' : enCuisine() ? 'gamelle' : 'malle';
-function choisirNiveau(n) {                                     // ZONES contient toujours les pièces du niveau où l'on est
+/* La vie des monstres suit la partie : un monstre d'en haut qui descend plus tôt est moins solide, et chacun a un maximum selon l'endroit */
+const VIE_MAX = { cuisine: 26, salon: 28, atelier: 30, buanderie: 30, galerie: 30, bain: 34, fils: 34, fille: 34, bebe: 34, jeux: 34, placard: 34, parents: 38, dressing: 38, biblio: 38, grenier: 38 };
+let viesDeBase = null;
+function reglerVies(n) {                                         // dans une salle noire ou une salle de boss, rien ne change
+  if (!viesDeBase) { viesDeBase = {}; for (const k of [MONSTRES_CUISINE, MONSTRES_SALON, MONSTRES_BAIN, MONSTRES_ATELIER, ...Object.values(NIVEAUX).map(N => N.monstres || [])].flat()) if (BETE[k]) viesDeBase[k] = BETE[k].vie; }
+  const max = VIE_MAX[n]; if (!max) return; for (const k in viesDeBase) BETE[k].vie = Math.min(max, Math.max(Math.min(viesDeBase[k], 16), Math.round(viesDeBase[k] * .8)));
+}function choisirNiveau(n) { reglerVies(n);                                     // ZONES contient toujours les pièces du niveau où l'on est
   manoir.niveau = n; for (const k in ZONES) delete ZONES[k]; Object.assign(ZONES, n === 'cuisine' ? ZONES_CUISINE : n === 'frigo' ? ZONES_FRIGO : n === 'salon' ? ZONES_SALON : n === 'boutique' ? ZONES_BOUTIQUE : n === 'noir' ? ZONES_NOIR : n === 'concert' ? ZONES_CONCERT : n === 'bain' ? ZONES_BAIN : n === 'thermes' ? ZONES_THERMES : n === 'atelier' ? ZONES_ATELIER : n === 'scierie' ? ZONES_SCIERIE : NIVEAUX[n] ? NIVEAUX[n].zones : ZONES_ENTREE); [CW, CH] = NIVEAUX[n] && NIVEAUX[n].taille ? NIVEAUX[n].taille : n === 'salon' || n === 'bain' || n === 'atelier' || NIVEAUX[n] && !NIVEAUX[n].arene ? [80, 56] : [62, 42];
 }
 Object.assign(MORCEAUX, {
@@ -11825,7 +11831,7 @@ function creerNoirs(x, y, plus = {}) {                          // trois papillo
 }
 const MONSTRES_CUISINE = ['noirs', 'mites', 'toaster', 'poele', 'rolo', 'coco', 'vaiss', 'coutel', 'rape', 'mixeur', 'microonde', 'cafard', 'epongeb', 'balaib'];
 function peuplerCuisine() {                                     // trois pièces au hasard à calmer, huit monstres tirés parmi les douze ; les autres pièces sont déjà calmes, lampes allumées
-  const m = manoir, l = melanger(MONSTRES_CUISINE), pieces = melanger(LIEUX).slice(0, 3), nb = Object.fromEntries(pieces.map(n => [n, 3])); nb[nb.diner ? 'diner' : pieces[2]] = 2; for (const n of LIEUX) if (!nb[n]) allumer(n);
+  const m = manoir, l = melanger(MONSTRES_CUISINE), pieces = melanger(LIEUX).slice(0, 2), nb = Object.fromEntries(pieces.map(n => [n, 3])); if (nb.diner) nb.diner = 2; for (const n of LIEUX) if (!nb[n]) allumer(n);
   for (const n of pieces) {                        // au diner, loin des portes battantes
     const Z = ZONES[n], loin = ([x, y]) => Math.hypot(x - patron.porte[0], y - patron.porte[1]), places = n === 'diner' ? [...Z.places].sort((a, b) => loin(a) - loin(b)) : melanger(Z.places), murs = melanger(Z.murs);
     m.lieux[n] = { fait: false, leves: 0, file: l.splice(0, nb[n]).map(type => { const vol = type === 'noirs' ? creerNoirs : type === 'mites' ? creerMites : null; if (vol && murs.length) return vol(mx(murs.pop()), my(Z.r[1]) + 10, { mural: true }); const [x, y] = places.pop(); return vol ? vol(mx(x), my(y)) : creerObjet(type, mx(x), my(y)); }) };
@@ -17967,7 +17973,7 @@ function dessinerSolGrele(t) {
 }
 /* Ses habitants : quatre pièces à calmer, dix monstres tirés parmi les quatorze ; les autres pièces sont déjà calmes */
 function peuplerSalon() {
-  const m = manoir, l = melanger(MONSTRES_SALON), pieces = melanger(LIEUX).slice(0, 4).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2), k = pieces.indexOf('manger'), a = nb.slice(0, Math.max(0, k)).reduce((s, v) => s + v, 0); if (k >= 0 && !l.slice(a, a + nb[k]).some(t => SERVIETTES.includes(t))) { const j = l.findIndex(t => SERVIETTES.includes(t)); [l[a], l[j]] = [l[j], l[a]]; }      // il y a toujours une serviette dans la salle à manger
+  const m = manoir, l = melanger(MONSTRES_SALON), pieces = melanger(LIEUX).slice(0, 2).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2), k = pieces.indexOf('manger'), a = nb.slice(0, Math.max(0, k)).reduce((s, v) => s + v, 0); if (k >= 0 && !l.slice(a, a + nb[k]).some(t => SERVIETTES.includes(t))) { const j = l.findIndex(t => SERVIETTES.includes(t)); [l[a], l[j]] = [l[j], l[a]]; }      // il y a toujours une serviette dans la salle à manger
   for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
   pieces.forEach((n, i) => {
     const Z = ZONES[n], loin = ([x, y]) => Math.hypot(x - patron.porte[0], y - patron.porte[1]), places = n === 'salon' ? [...Z.places].sort((a, b) => loin(a) - loin(b)) : melanger(Z.places);
@@ -18983,7 +18989,7 @@ function dessinerMaree(t) {                                      // l'eau part d
 }
 /* ---------- LES HABITANTS et le chemin ---------- */
 function peuplerBain() {                                         // quatre pièces à calmer, dix monstres tirés parmi les douze
-  const m = manoir, l = melanger(MONSTRES_BAIN), pieces = melanger(LIEUX).slice(0, 4).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
+  const m = manoir, l = melanger(MONSTRES_BAIN), pieces = melanger(LIEUX).slice(0, 3).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
   pieces.forEach((n, i) => { const Z = ZONES[n], loin = ([x, y]) => Math.hypot(x - patron.porte[0], y - patron.porte[1]), places = n === 'bain' ? [...Z.places].sort((a, b) => loin(a) - loin(b)) : melanger(Z.places); m.lieux[n] = { fait: false, leves: 0, file: l.splice(0, nb[i]).map(type => { const [x, y] = places.pop(); return creerObjet(type, mx(x), my(y)); }) }; });
 }
 function allerBain() { versus.actif = false; ouvrirNiveau('bain', bagages()); }
@@ -19087,7 +19093,7 @@ function hudSavonnettes(cx, y) { defi().plats.forEach((p, k) => { const x = cx -
 Object.assign(IMAGES_DEFI_SALON, { temperature: enDouble(contour(['..H.H....', '...d.....', '..KKKKKK.', '...KK..KK', '...KK..MM', '...KK..GG', '..KKKK...'])), bouchons: enDouble(PETITE_BOULE), canetons: enDouble(CANETON[0]), savonnette: enDouble(SAVONNETTE[0]) });
 /* ---------- LES HABITANTS DE L'ATELIER et le chemin : après le piano ; puis la boutique revient, et l'escalier monte ---------- */
 function peuplerAtelier() {                                      // quatre pièces à calmer, dix monstres tirés parmi les douze
-  const m = manoir, l = melanger(MONSTRES_ATELIER), pieces = melanger(LIEUX).slice(0, 4).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
+  const m = manoir, l = melanger(MONSTRES_ATELIER), pieces = melanger(LIEUX).slice(0, 2).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)), nb = pieces.map((_, i) => i < 2 ? 3 : 2); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
   pieces.forEach((n, i) => { const Z = ZONES[n], loin = ([x, y]) => Math.hypot(x - patron.porte[0], y - patron.porte[1]), places = n === 'etabli' ? [...Z.places].sort((a, b) => loin(a) - loin(b)) : melanger(Z.places); m.lieux[n] = { fait: false, leves: 0, file: l.splice(0, nb[i]).map(type => { const [x, y] = places.pop(); return creerObjet(type, mx(x), my(y)); }) }; });
 }
 function allerAtelier() { versus.actif = false; ouvrirNiveau('atelier', bagages()); }
@@ -19335,12 +19341,12 @@ function essaiNiveau(n) { reglerSalle(true); manoir.depart = n; recommencer(); }
 /* ---------- Tracer une pièce : des grandes, toujours là, et quelques petites tirées au sort ---------- */
 function tracerSallePlus(o) {
   const { garderLibre, T, poserPieces, relier, installerRepos } = o, N = nvPlus(); for (const n in ZONES) Object.assign(ZONES[n], { r: [0, 0, 0, 0], places: [], murs: [], lampes: [], enseignes: [], poses: [], prises: [] });
-  T.mat = {}; const petites = brasser(N.petites || []).slice(0, N.nbPetites === undefined ? 1 : N.nbPetites); LIEUX = [...N.grandes, ...petites]; const grande = N.grande || (() => alea() < .6 ? [des(25, 30), des(14, 16)] : [des(19, 21), des(18, 20)]), moyenne = N.moyenne || (() => alea() < .55 ? [des(14, 17), des(11, 13)] : [des(12, 14), des(13, 15)]);
+  T.mat = {}; const petites = brasser(N.petites || []).slice(0, N.etage === 2 ? 2 : N.nbPetites === undefined ? 1 : N.nbPetites); LIEUX = [...N.grandes, ...petites]; const grande = N.grande || (() => alea() < .6 ? [des(25, 30), des(14, 16)] : [des(19, 21), des(18, 20)]), moyenne = N.moyenne || (() => alea() < .55 ? [des(14, 17), des(11, 13)] : [des(12, 14), des(13, 15)]);
   if (!poserPieces([[N.grandes[0], grande, 4, true], ...brasser(N.grandes.slice(1)).map(n => [n, grande, 4]), ...petites.map(n => [n, moyenne, 4]), ['repos', () => [6, 5], 4]])) return false; if (!relier([...LIEUX, 'repos'], [], .6) || !installerRepos()) return false;
   const [x, , l] = ZONES[N.grandes[0]].r, X = des(x + 5, x + l - 5); T.porte = [X, CH - 4]; T.depart = [X, CH - 6.6]; garderLibre(X - 3, CH - 9, 6, 5); return reserverPorteConcert(T, garderLibre);
 }
 function peuplerPlus() {
-  const m = manoir, N = nvPlus(), l = melanger(N.monstres), nbs = N.calmer || [3, 2, 2], pieces = melanger(LIEUX).slice(0, nbs.length).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
+  const m = manoir, N = nvPlus(), l = melanger(N.monstres), nbs = [[3, 3], [3, 2, 2], [3, 2, 2, 2]][N.etage] || [3, 2, 2], pieces = melanger(LIEUX).slice(0, nbs.length).sort((a, b) => (ZONES[b].grand ? 1 : 0) - (ZONES[a].grand ? 1 : 0)); for (const n of LIEUX) if (!pieces.includes(n)) allumer(n);
   pieces.forEach((n, i) => { const Z = ZONES[n], loin = ([x, y]) => Math.hypot(x - patron.porte[0], y - patron.porte[1]), places = n === N.grandes[0] ? [...Z.places].sort((a, b) => loin(a) - loin(b)) : melanger(Z.places); m.lieux[n] = { fait: false, leves: 0, file: l.splice(0, nbs[i]).map(type => { const [x, y] = places.pop(); return creerObjet(type, mx(x), my(y)); }) }; });
 }
 function finirPlus() { const m = manoir; if (m.salonFini) return; m.salonFini = true; for (const n of LIEUX) allumer(n); son.pret(meche); ouvrirNord(nvPlus().ouvre || 'A DOOR OPENS IN THE NORTH'); }
