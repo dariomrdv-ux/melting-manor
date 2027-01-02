@@ -6499,7 +6499,7 @@ function dessinerClef(c, t, pin = sprite, f = Math.max(.75, forceA(c))) {
 }
 
 /* ---------- Le Parapluie : toujours ouvert. Il va et vient en ligne droite, et plonge dès que tu es devant lui. On ne le touche que dans le dos. ---------- */
-const VIE_PLUIE = 8, DEGATS_LANCE = 9, DEGATS_PLUIE = 5, V_PATROUILLE = 66, V_LANCE = 430, DEMI_LANCE = 17, BOUT_LANCE = 24, T_POINTE = .6, T_VISE_LANCE = .24, T_COGNE = 1.2, T_TOURNE_PLUIE = .24, COS_DOS = .2;      // COS_DOS : ce qui compte comme venant de derrière
+const VIE_PLUIE = 8, DEGATS_LANCE = 9, DEGATS_PLUIE = 5, V_PATROUILLE = 66, V_LANCE = 430, DEMI_LANCE = 17, BOUT_LANCE = 24, T_POINTE = .6, T_VISE_LANCE = .24, T_COGNE = 2.2, T_TOURNE_PLUIE = .24, COS_DOS = .2;      // COS_DOS : ce qui compte comme venant de derrière
 const nouveauParapluie = actif => ({ parapluie: true, actif, x: 0, y: 0, z: 0, vie: 0, retour: 1, flash: 0, etape: 'descend', temps: 0, ang: -1.571, but: 0, cx: 0, cy: -1, o: 1, haut: 18, mort: 0, sens: 1, x0: 0, y0: 0, x1: 0, y1: 0, long: 0, reste: 0, demi: false, bloque: 0, saut: 0 });
 const pepin = nouveauParapluie(false), QUATRE = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const placePluie = (m, [cx, cy]) => jusquAuMur({ x: m.x, y: m.y, cx, cy }, 24, 30, 16);
@@ -10436,8 +10436,8 @@ function renforts() {                                           // le nuage magi
   while (sac.length < NB_DOUBLES) sac.push(...melanger(sortes));
   const loin = p => Math.hypot(p.x - meche.x, p.y - meche.y), places = melanger(LIEUX.flatMap(n => ZONES[n].places.map(([x, y]) => ({ x: mx(x), y: my(y) })))).filter(p => loin(p) > 150 && !aVue(p) && !m.objets.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 40) && !portes.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 40));
   if (!m.betes) { sac.splice(sac.indexOf('mites'), 1); sac.unshift('mites'); }      // les papillons viennent toujours à un moment ou à un autre
-  sac.unshift('paillasson');      // toujours un paillasson de plus
-  for (let k = 0; k < NB_DOUBLES && places.length; k++) { const t = sac.shift(), { x, y } = places.pop(), d = { dormeur: true }; m.folie.push(typeof t === 'number' ? poserPaire(t, x, y, d) : t === 'paillasson' ? copierPaillasson(x, y) : t === 'mites' ? creerMites(x, y, { ...d, cache: true }) : creerObjet(t, x, y, d)); }
+  if (!paillasson.actif && !m.folie.some(o => o.type === 'paillasson')) sac.unshift('paillasson');      // toujours un paillasson de plus
+  for (let k = nbChaos() - resteFolie(); k > 0 && places.length; k--) { const t = sac.shift(), { x, y } = places.pop(), d = { dormeur: true }; m.folie.push(typeof t === 'number' ? poserPaire(t, x, y, d) : t === 'paillasson' ? copierPaillasson(x, y) : t === 'mites' ? creerMites(x, y, { ...d, cache: true }) : creerObjet(t, x, y, d)); }
 }
 const resteFolie = () => (manoir.folie || []).length + manoir.objets.filter(o => o.reveil > 0).length + reveilles().length;
 /* Dans la folie, personne ne reste en arrière : un monstre qui n'arrive pas à te rejoindre (coincé contre un meuble, arrêté par une lampe) reprend le chemin à pied, jusqu'à toi */
@@ -10873,7 +10873,7 @@ function passerPhase(n) {
     if (m.task === 'vent') { m.vent = { etape: 'calme', temps: 0, verrous: [0, 0, 0], prochain: 2.5, mal: false }; son.fracas(porteEntree()); son.bourrasque(); secousse = .3; if (paillasson.actif && paillasson.etape === 'dort') m.envol = 0; }
   }
   if (n === 'vague') {                                          // la maison devient folle : beaucoup de monstres, deux à la fois au maximum
-    annoncer('THE HOUSE GOES MAD'); son.gong(meche, .7); m.vent = null; plis.length = debris.length = 0; m.folie = rassemblerDormeurs(); { const d = m.folie.length; if (d) annoncer(d + (d > 1 ? ' SLEEPERS JOIN IN' : ' SLEEPER JOINS IN'), 1.6); } renforts(); m.lieu = ''; m.repit = -2.2;
+    annoncer('THE HOUSE GOES MAD'); son.gong(meche, .7); m.vent = null; plis.length = debris.length = 0; m.folie = garderDormeurs(rassemblerDormeurs()); { const d = m.folie.length; if (d) annoncer(d + (d > 1 ? ' SLEEPERS JOIN IN' : ' SLEEPER JOINS IN'), 1.6); } renforts(); m.lieu = ''; m.repit = -2.2;
   }
   if (n === 'repit') { son.pret(meche); fermer('salle', false); son.porteGrince(meche); annoncer('THE CLOCK ROOM OPENS', 2.4); }
   if (n === 'boss') { for (const o of reveilles()) rendormir(o); fermer('arene', true); tenir(meche, 12, 14, 4); son.fracas(m.horl); son.gong(m.horl, 1); secousse = .4; m.horl.saut = .01; }      // la grille tombe, l'horloge quitte son mur
@@ -10882,7 +10882,7 @@ function passerPhase(n) {
 const suitePhase = { arrivee: 'reveil', reveil: 'task', task: 'vague', vague: 'repit', repit: 'boss', boss: 'calme' };
 const debloquer = () => { Object.assign(meche, { saut: null, chute: null, tunnel: null, z: 0, colle: 0, scelle: 0, toile: null, glisse: 0, terrier: 0 }); manoir.repos = null; };
 function sauterPhase() {                                        // menu de test : la phase suivante ; pendant un boss, sa phase suivante, puis sa fin
-  const m = manoir; if (etat !== 'jeu' || eteinte) return; if (versus.actif) { versus.temps = Math.max(versus.temps, T_VERSUS - .3); return; }
+  const m = manoir; if (etat !== 'jeu' || eteinte) return; if (m.phase === 'vague' && m.niveau !== 'entree') { viderEntree(); m.objets = []; m.folie = []; return; } if (versus.actif) { versus.temps = Math.max(versus.temps, T_VERSUS - .3); return; }
   for (const [b, suite, vie, fin] of [[horloge, finirPhaseHorloge, VIE_HORLOGE, T_MORT_HORLOGE], [frigo, finirPhaseFrigo, VIE_FRIGO, T_MORT_FRIGO], [piano, finirPhasePiano, VIE_PIANO, T_MORT_PIANO], [BETE.baignoire.o, finirPhaseBain, VIE_BAIGNOIRE, 1], [BETE.grosetabli.o, finirPhaseEtabli, VIE_ETABLI, 1], ...Object.keys(BOSS_PLUS).map(k => [BETE[k].o, finirPhaseGros, BOSS_PLUS[k].vie, 1])]) if (b.actif && b.vie > 0 && b.etape !== 'endormi') {
     if (b.etape === 'meurt') { b.temps = Math.max(b.temps, fin); return; } debloquer(); Object.assign(b, { z: 0, vz: 0, voile: 0, sous: Array.isArray(b.sous) ? b.sous : '', souffle: 0, vie: Math.max(.001, vie * (3 - b.phase) / 3) }); suite(b); if (b.phase > 1 && b.etape === 'change') annoncer('BOSS PHASE ' + b.phase, 1.6); return;
   }
@@ -10933,7 +10933,7 @@ function animerManoir(dt) {
   else if (m.phase === 'reveil' || m.phase === 'vague' || m.phase === 'visite' && !enBalade()) {
     animerPlis(dt); if (eteinte) return; if (m.defi) return animerDefi(dt);
     if (m.phase === 'vague' && !m.gagne) return animerFolie(dt);
-    if (m.gagne) { if ((m.gagne += dt) > 1.6) { m.gagne = 0; passerPhase(suitePhase[m.phase]); } return; }
+    if (m.gagne) { if ((m.gagne += dt) > 1.6) { m.gagne = 0; if (m.phase === 'vague' && m.niveau !== 'entree') finirChaos(); else passerPhase(suitePhase[m.phase]); } return; }
     const ici = zoneDe(meche), libre = !eveilles() && !m.objets.some(o => o.reveil > 0), cours = m.lieux[m.lieu];
     if (!libre) { m.repit = 0; return; }
     if (cours && !cours.fait && !cours.file.length) {           // plus personne : l'endroit est calmé, ses bougies se rallument
@@ -11178,7 +11178,7 @@ addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) retur
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(c => ['KeyQ', 'KeyE'].forEach((k, i) => { const v = (c.get(k) || '').toUpperCase(); if (LETTRES[v]) TOUCHES_CIRE[i] = v; })).catch(() => {});
 
 /* La salle de repos : une vraie petite pièce au bout de la galerie, un seul usage, elle rend la moitié de la cire. Dans la maison, tout s'arrête pendant qu'on se réchauffe */
-const GAIN_REPOS = 50;      // la cire que rend le feu
+const GAIN_REPOS = 100;      // la cire que rend le feu
 function visiterRepos(dt) {
   const m = manoir, f = m.foyer, pres = !m.reposFait && meche.cire < reserve() * .92 && Math.hypot(meche.x - f.x, meche.y - f.y - 34) < 34;
   m.reposTemps = pres ? m.reposTemps + dt : 0;
@@ -11998,10 +11998,23 @@ function preparerDefi(nom) {
 function lancerDefi() {                                          // toutes les pièces sont calmes : un temps pour souffler, puis la Task
   const m = manoir; if (m.defi || m.frigoOuvert || m.salonFini) return; const l = tasksIci(); m.defi = { nom: l.includes(m.choix) ? m.choix : auHasard(l.filter(n => n !== defiAvant)), attente: 1.7 };
 }
-function finirDefi() { const m = manoir; m.objets = m.objets.filter(o => !o.dormeur || o.reveil > 0); m.defi = null; finirTaskIci(); proposerObjets(); }
+/* Le chaos, dans chaque niveau : 4 monstres au rez-de-chaussée, 6 à l'étage 1, 8 à l'étage 2, dormeurs compris */
+const NB_CHAOS = [4, 6, 8], nbChaos = () => NB_CHAOS[etageDe(manoir.niveau) || 0];
+function garderDormeurs(l) {                                     // ceux qui dorment encore se joignent au chaos, les plus proches d'abord ; les autres s'en vont
+  const m = manoir, loin = o => Math.hypot(o.x - meche.x, o.y - meche.y), n = Math.max(0, nbChaos() - reveilles().length - m.objets.filter(o => o.reveil > 0).length); l.sort((a, b) => loin(a) - loin(b));
+  for (const o of l.splice(n)) { m.objets = m.objets.filter(q => q !== o); if (aLEcran(o)) poussiere(o.x, o.y, 8); } return l;
+}
+function lancerChaos() {                                         // après la Task des autres niveaux
+  const m = manoir; m.phase = 'vague'; m.temps = 0; m.fous = []; m.lieu = ''; m.repit = -2.2; m.gagne = 0; annoncer('THE HOUSE GOES MAD'); son.gong(meche, .7);
+  m.folie = garderDormeurs(m.objets.filter(o => o.dormeur && !(o.reveil > 0))); { const d = m.folie.length; if (d) annoncer(d + (d > 1 ? ' SLEEPERS JOIN IN' : ' SLEEPER JOINS IN'), 1.6); }
+  const la = new Set(m.objets.map(o => o.type)), tous = melanger(gardiensIci()), sac = [...tous.filter(t => !la.has(t)), ...tous.filter(t => la.has(t))], loin = p => Math.hypot(p.x - meche.x, p.y - meche.y), libre = d => p => loin(p) > d && !aVue(p) && !m.objets.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 40), toutes = melanger(LIEUX.flatMap(n => ZONES[n].places.map(([x, y]) => ({ x: mx(x), y: my(y) }))));
+  let places = toutes.filter(libre(150)); if (places.length < 8) places = toutes.filter(libre(60));
+  for (let n = nbChaos() - resteFolie(); n > 0 && sac.length && places.length; n--) { const t = sac.shift(), { x, y } = places.pop(), d = { dormeur: true }; m.folie.push(t === 'mites' ? creerMites(x, y, { ...d, cache: true }) : t === 'noirs' ? creerNoirs(x, y, { ...d, cache: true }) : creerObjet(t, x, y, d)); }
+}
+function finirChaos() { const m = manoir; m.phase = 'visite'; m.temps = 0; finirTaskIci(); }function finirDefi() { manoir.defi = null; lancerChaos(); proposerObjets(); }
 function animerDefi(dt) {
   const m = manoir; let d = m.defi;
-  if (d.attente) { if ((d.attente -= dt) > 0) return; let nom = d.nom; m.defi = null; d = preparerDefi(nom); if (!d) for (const autre of melanger(tasksIci().filter(q => q !== nom))) if ((d = preparerDefi(autre))) { nom = autre; break; } if (!d) return finirTaskIci(); m.defi = d; defiAvant = nom; annoncer(NOMS_TASK[nom]); son.gong(meche, 1.3); montrerCarte('defi', nom); return; }
+  if (d.attente) { if ((d.attente -= dt) > 0) return; let nom = d.nom; m.defi = null; d = preparerDefi(nom); if (!d) for (const autre of melanger(tasksIci().filter(q => q !== nom))) if ((d = preparerDefi(autre))) { nom = autre; break; } if (!d) return lancerChaos(); m.defi = d; defiAvant = nom; annoncer(NOMS_TASK[nom]); son.gong(meche, 1.3); montrerCarte('defi', nom); return; }
   d.temps += dt; if (d.fini) { if ((d.fini += dt) > 1.9) finirDefi(); return; } if (enVoyage()) return;
   if ((d.animer || { commande: animerCommande, bruler: animerBruler, recette: animerRecette, glacon: animerGlaconDefi }[d.nom])(d, dt)) { d.fini = .01; d.suit = null; annoncer('TASK DONE', 1.6); compterB('tasks'); son.pret(meche); }
 }
@@ -18352,7 +18365,7 @@ function poserEnigme(nom, zone) {
   } return false;
 }
 const presEnigme = (x, y) => !!manoir.enigme && manoir.enigme.etat !== 'fini' && [...manoir.enigme.choses, manoir.enigme.sortie].some(o => Math.hypot(o.x - x, o.y - y) < 36);
-const enigmeLibre = () => !eveilles() && !defiJoue() && !manoir.objets.some(o => o.reveil > 0) && !enVoyage() && !eteinte && !manoir.repos;
+const enigmeLibre = () => manoir.phase !== 'vague' && !eveilles() && !defiJoue() && !manoir.objets.some(o => o.reveil > 0) && !enVoyage() && !eteinte && !manoir.repos;
 
 /* Ce qui se passe */
 function raterEnigme(d, ou) { d.faux = .7; fauxEnigme(ou); secousse = Math.max(secousse, .1); annoncer('START OVER', 1); if (!gratuit() && !test.invincible) meche.cire = Math.max(Math.min(meche.cire, FONTE_MIN), meche.cire - PERTE_ENIGME); for (let k = 0; k < 12; k++) gouttes.push({ x: ou.x, y: ou.y, z: 8, vx: Math.random() * 90 - 45, vy: Math.random() * 60 - 30, vz: 40, confetti: 'PQe'[k % 3] }); }
